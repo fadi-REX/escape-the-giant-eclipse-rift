@@ -1575,6 +1575,196 @@ end
 align()
 anchor.Parent=workspace
 game:GetService("RunService"):BindToRenderStep("RiftHorizon",Enum.RenderPriority.Camera.Value+1,align)
+
+-- Main course presentation only. All collision decks remain server-owned.
+local player=game.Players.LocalPlayer
+local lighting=game:GetService("Lighting")
+local run=game:GetService("RunService")
+local V,CF,A,C=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromHex
+local plate,neon,metal=Enum.Material.DiamondPlate,Enum.Material.Neon,Enum.Material.Metal
+local map=workspace:WaitForChild("BellwaterFork")
+local course=map:WaitForChild("SkylineCourse")
+map:WaitForChild("EclipseRift")
+local original={}
+local dusk={ClockTime=17.33,Brightness=2.65,GlobalShadows=true,ShadowSoftness=.36,
+    Ambient=C("756991"),OutdoorAmbient=C("BDAAD1"),ColorShift_Top=C("FFB479"),
+    FogStart=65,FogEnd=360,FogColor=C("B992DA"),EnvironmentDiffuseScale=.55,EnvironmentSpecularScale=.6}
+for k in dusk do original[k]=lighting[k] end
+local grade=Instance.new("ColorCorrectionEffect")
+grade.Name="Sunset"
+grade.Contrast=.06
+grade.Saturation=.04
+grade.Enabled=false
+grade.Parent=lighting
+local layer=Instance.new("Folder")
+layer.Name="CourseFinish"
+local bg=Instance.new("Part")
+bg.Name="Twilight"
+bg.Anchored=true
+bg.CanCollide,bg.CanQuery,bg.CanTouch,bg.CastShadow=false,false,false,false
+bg.Transparency=1
+local backdrop=Instance.new("BillboardGui")
+backdrop.Size=UDim2.fromScale(1600,680)
+backdrop.LightInfluence=0
+backdrop.Parent=bg
+local cloud=Instance.new("Frame")
+cloud.Size=UDim2.fromScale(1,1)
+cloud.BorderSizePixel=0
+cloud.BackgroundColor3=Color3.new(1,1,1)
+cloud.Parent=backdrop
+local bands=Instance.new("UIGradient")
+bands.Rotation=90
+bands.Color=ColorSequence.new({
+    ColorSequenceKeypoint.new(0,C("201835")),
+    ColorSequenceKeypoint.new(.26,C("44296E")),
+    ColorSequenceKeypoint.new(.415,C("996DC9")),
+    ColorSequenceKeypoint.new(.502,C("FFBAB5")),
+    ColorSequenceKeypoint.new(.57,C("C495E0")),
+    ColorSequenceKeypoint.new(1,C("6952AA"))
+})
+bands.Parent=cloud
+bg.Parent=layer
+run:BindToRenderStep("SunsetSky",Enum.RenderPriority.Camera.Value+3,function()
+    local camera=workspace.CurrentCamera
+    if layer.Parent and camera then
+        local dir=camera.CFrame.LookVector
+        bg.Position=camera.CFrame.Position+dir*235-V(0,math.clamp(dir.Y*235,-90,90),0)
+    end
+end)
+local function make(parent,name,size,cf,color,mat,shape)
+    local p=Instance.new("Part")
+    p.Name=name
+    p.Anchored=true
+    p.CanCollide,p.CanTouch,p.CanQuery,p.CastShadow=false,false,false,false
+    p.Size,p.CFrame,p.Color=size,cf,C(color)
+    p.Material=mat or metal
+    if shape then p.Shape=shape end
+    p.Parent=parent
+    return p
+end
+-- Build the mechanical bezel only on the approach side of each flight.
+local bezel=Instance.new("Folder")
+bezel.Name="JumpGate"
+bezel.Parent=layer
+local function decorateGate(i)
+    bezel:ClearAllChildren()
+    if not layer.Parent then return end
+    for _,p in map:GetChildren() do
+        if p.Name~="Launch" then continue end
+        local n=math.round((1-p.Position.Z)/96)
+        p.LocalTransparencyModifier=n<i and 1 or .59
+        if n<i or n>i+1 then continue end
+        local center=CF(p.Position)
+        for k=0,31 do
+            local a=k*math.pi/16
+            local x,y=math.cos(a),math.sin(a)
+            local length=math.sqrt((14.1*y)^2+(8.6*x)^2)*math.pi/16
+            local at=center*CF(14.1*x,8.6*y,0)*A(0,0,math.atan2(8.6*x,-14.1*y))
+            make(bezel,"Bezel",V(length+.16,1.8,1.98),at,k%4==0 and "626888" or "303A52")
+            make(bezel,"Flux",V(length*.89,.41,.13),at*CF(0,.41,1.02),"50FFF0",neon)
+            if k%4==0 then
+                make(bezel,"Clamp",V(length*.72,.75,2.4),at*CF(0,-.52,0),"9493A4")
+            end
+        end
+        local shield=make(bezel,"Seal",V(.08,7.6,7.6),center*CF(0,0,.24)*A(0,math.pi/2,0),"104D65",Enum.Material.SmoothPlastic,Enum.PartType.Cylinder)
+        shield.Transparency=.22
+        local emblem=center*CF(0,0,.5)*A(0,0,-.59)
+        local function badge(name,w,h,at,tint,shape)
+            return make(bezel,name,V(w,h,.16),emblem*at,tint,neon,shape)
+        end
+        badge("Hull",1.77,4.4,CF(),"D6FFFD",Enum.PartType.Ball)
+        badge("Porthole",.9,.9,CF(0,.5,.13),"1189A2",Enum.PartType.Ball)
+        for _,s in {-1,1} do
+            badge("Tail",.59,1.9,CF(s*.92,-1.19,0)*A(0,0,s*.51),"93FFEB")
+        end
+        badge("Flame",.74,1.46,CF(0,-2.62,0),"FFCE6B",Enum.PartType.Ball)
+    end
+end
+local details={}
+local function trim(p,stage)
+    if details[p] or p.Size.X<3 or stage==6 then return end
+    local w,h,l=p.Size.X,p.Size.Y,p.Size.Z
+    local m=Instance.new("Model")
+    m.Name="DeckTrim"
+    m.WorldPivot=CF()
+    local gold=stage~=4 and (p.Color.R>.9 and p.Color.B<.48)
+    local light=gold and "FFB53C" or stage==4 and "BDB1FF" or "55F7E5"
+    make(m,"Tread",V(w-.34,.06,l-.34),CF(0,h/2+.033,0),gold and "BE7936" or "475571",plate)
+    make(m,"Skirt",V(w+.035,math.min(1,h*.7),l+.035),CF(0,h/2-.54,0),"26324C")
+    for _,s in {-1,1} do
+        make(m,"Rim",V(.22,.09,l),CF(s*(w/2-.11),h/2+.025,0),"8993AC")
+        make(m,"Lamp",V(w*.31,.16,.08),CF(s*w*.287,h/2-.31,l*.5+.036),light,neon)
+        if stage~=7 and stage~=17 then
+            local r=math.min(1,w/9,l/8)
+            make(m,"Chevron",V(2.24*r,.035,.42*r),CF(s*.91*r,h/2+.085,0)*A(0,-s*.55,0),gold and "FFF1BE" or "C9D7EC",Enum.Material.SmoothPlastic)
+        end
+        for _,k in {-1,1} do
+            make(m,"Bolt",V(.075,.32,.32),CF(s*(w/2-.48),h/2+.08,k*(l/2-.48))*A(0,0,math.pi/2),"222737",metal,Enum.PartType.Cylinder)
+        end
+    end
+    m:PivotTo(p.CFrame)
+    details[p]={model=m,stage=stage,pose=p.CFrame}
+end
+-- Keep the trim local to the two closest sections. Warning and disappearing
+-- tiles always show their original state, including the first warning frame.
+local current
+local function refreshDecks()
+    local stage=player:GetAttribute("Stage") or 1
+    current=stage
+    decorateGate(stage)
+    for p,item in details do
+        if not layer.Parent or item.stage<stage or item.stage>stage+1 then
+            item.model:Destroy()
+            details[p]=nil
+        end
+    end
+    if not layer.Parent then return end
+    for i=stage,stage+1 do
+        local group=course:FindFirstChild(string.format("Stage%02d",i))
+        if group then
+            for _,p in group:GetChildren() do
+                if p.Name=="Deck" or p.Name=="SkyTrain" or p.Name=="SpireDeck" then trim(p,i) end
+            end
+        end
+    end
+end
+run.PreRender:Connect(function()
+    if not layer.Parent then return end
+    for p,item in details do
+        local m=item.model
+        if not p.Parent or p.Transparency>.5 or (p.Color.R>.9 and p.Color.G<.3) then
+            if m.Parent then m.Parent=nil end
+        else
+            if item.pose~=p.CFrame then
+                item.pose=p.CFrame
+                m:PivotTo(item.pose)
+            end
+            if not m.Parent then m.Parent=layer end
+        end
+    end
+end)
+local function look()
+    local active=player:GetAttribute("FlightStart")==nil and (player:GetAttribute("Status")=="Running" or player:GetAttribute("Status")=="Respawning")
+    if active==grade.Enabled and current==player:GetAttribute("Stage") then return end
+    if active~=grade.Enabled then
+        grade.Enabled=active
+        for k,v in (active and dusk or original) do lighting[k]=v end
+        for _,ring in halo:GetChildren() do
+            if ring.ZIndex==1 then ring.BackgroundColor3=C(active and "FF9A58" or "BE52FF") end
+            if ring.ZIndex==2 then ring.BackgroundColor3=C(active and "FFBB62" or "EBAAFF") end
+        end
+        layer.Parent=active and workspace or nil
+    end
+    refreshDecks()
+end
+for _,name in {"Stage","Status","FlightStart"} do player:GetAttributeChangedSignal(name):Connect(look) end
+course.DescendantAdded:Connect(function(p)
+    if layer.Parent and (p.Name=="Deck" or p.Name=="SkyTrain" or p.Name=="SpireDeck") then
+        local index=tonumber(p.Parent.Name:match("^Stage(%d+)$"))
+        if current and index and (index==current or index==current+1) then trim(p,index) end
+    end
+end)
+look()
 ]]></ProtectedString>
 					<bool name="Disabled">false</bool>
 					<Content name="LinkedSource"><null></null></Content>
@@ -2510,21 +2700,6 @@ end)
 			<UniqueId name="UniqueId">003e3ae0b8edc5f60b3d5b9600000c63</UniqueId>
 		</Properties>
 	</Item>
-	<Item class="ServiceVisibilityService" referent="RBX73C0DF7915404B7F82D072E4B5530CA8">
-		<Properties>
-			<BinaryString name="HiddenServices">AAAAAA==</BinaryString>
-			<BinaryString name="VisibleServices">AAAAAA==</BinaryString>
-			<BinaryString name="AttributesSerialize"></BinaryString>
-			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
-			<bool name="DefinesCapabilities">false</bool>
-			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
-			<string name="Name">ServiceVisibilityService</string>
-			<BinaryString name="SerializedOverrides"></BinaryString>
-			<int64 name="SourceAssetId">-1</int64>
-			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
-			<UniqueId name="UniqueId">003e3ae0b8edc5f60b3d5b9600000c7f</UniqueId>
-		</Properties>
-	</Item>
 	<Item class="LuaWebService" referent="RBXFD17BFBAB7034EAF8304C71C699151D0">
 		<Properties>
 			<BinaryString name="AttributesSerialize"></BinaryString>
@@ -2835,6 +3010,7 @@ function Backdrop.build(map)
     local function rock(name,at,size,color,lit)
         local p=piece(name,0,0,0,size.X,size.Y,size.Z,color,lit)
         p.CFrame=at
+        if not lit then p.Material=name=="Orbit" and Enum.Material.Metal or Enum.Material.Slate end
         return p
     end
     -- Faceted outcrops and suspended shards, with a different mineral per district.
@@ -2848,11 +3024,26 @@ function Backdrop.build(map)
         facet("Shelf",CF(0,-1,0)*A(0,.35,0),V(29,4,34),"554078")
         facet("Keel",CF(0,-14,0)*A(.72,.3,.74),V(23,23,23),"201737")
         facet("Spur",CF(-10,-10,5)*A(.22,.2,.36),V(9,24,11),"412E64")
+        local bank=facet("Crown",CF(0,1.1,0)*A(0,.35,0),V(28,.45,33),"53726B")
+        bank.Material=Enum.Material.Grass
+        if k>.97 then
+            local flow=CF(x,y,-d)*A(0,x>0 and -.92 or .92,0)
+            for j=-1,1 do
+                local len=(64+18*math.cos(d+j*4))*k
+                local stream=rock("Cascade",flow*CF(j*1.77*k,1*k-len*.5,15*k)*A(-.035,j*.07,j*.014),V(1.95*k,len,2.4*k),
+                    j==0 and "C4DBED" or "8EBADF",false)
+                stream.Material=Enum.Material.Ice
+                stream.Transparency=j==0 and .3 or .49
+                local mist=rock("Spray",flow*CF(j*1.9*k,-len,16*k),V(2*k,24*k,2*k),"B4CAFA",false)
+                mist.Material=Enum.Material.SmoothPlastic
+                mist.Transparency=.69
+            end
+        end
         for j=-1,1 do
             local h=j==0 and 19 or rng:NextNumber(7,13)
             local w=h*.34
             local axis=CF(j*7,0,j*j*3)*A(.08,j*.55,-j*.4-.1)
-            facet("Prism",axis*CF(0,h*.45,0),V(w,h,w),tint,true)
+            facet("Prism",axis*CF(0,h*.45,0),V(w,h,w),tint,false).Material=Enum.Material.Glass
             facet("Point",axis*CF(0,h*.95,0)*A(.615,0,.785),V(w,w,w)*.78,tint,true)
             facet("Glint",axis*CF(-w*.45,h*.55,w*.51),V(.42,h*.78,.18),"FFDBFF",true)
         end
@@ -2871,7 +3062,7 @@ function Backdrop.build(map)
         local d=(i-1)*96+48
         local s=i%2==0 and 1 or -1
         local tint=colors[math.ceil(i/4)]
-        island(s*(s==1 and 119 or 88),rng:NextNumber(-21,32),d,rng:NextNumber(.85,1.46),tint)
+        island(s*(s==1 and 102 or 76),rng:NextNumber(-21,32),d,rng:NextNumber(.85,1.46),tint)
         island(-s*rng:NextNumber(142,202),rng:NextNumber(13,79),d+33,rng:NextNumber(.6,1.27),tint)
         for j=1,3 do
             local scale=rng:NextNumber(2,8)
@@ -2886,10 +3077,10 @@ function Backdrop.build(map)
     island(91,26,2373,1.45,colors[5])
     -- Lavender cloud sea far below the jump plane.
     for i=0,2 do
-        piece("Abyss",80,-134,160+820*i,1250,2,820,"9365C9",true)
+        piece("Abyss",80,-134,160+820*i,1250,2,820,"8364AC",false)
     end
     for i=0,26 do
-        local cloud=piece("Mist",rng:NextNumber(-160,160),rng:NextNumber(-120,-95),i*88-160,390,63,183,"BD94EF",true)
+        local cloud=piece("Mist",rng:NextNumber(-160,160),rng:NextNumber(-120,-95),i*88-160,390,63,183,"CEACF3",false)
         cloud.Shape=Enum.PartType.Ball
         cloud.Transparency=.58
     end
@@ -3488,8 +3679,8 @@ local function ease(t)
 end
 local navy = Color3.fromHex("262742")
 local coat = Color3.fromHex("100F21")
-local iron = Color3.fromHex("373659")
-local brass = Color3.fromHex("6854A2")
+local iron = Color3.fromHex("464967")
+local brass = Color3.fromHex("756798")
 local amber = Color3.fromHex("933DFF")
 local hot = Color3.fromHex("FF41CF")
 local white = Color3.fromHex("FFF0FF")
@@ -3499,7 +3690,7 @@ local function piece(group,name,size,pose,color,material,shape)
     local p = Instance.new("Part")
     p.Name = name
     p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true,false,false,false
-    p.CastShadow = false
+    p.CastShadow = name=="Chest" or name=="Cowl" or name=="Upper" or name=="Plate"
     p.Material = material or metal
     if shape then p.Shape = shape end
     p.Color, p.Size, p.CFrame = color,size,pose
@@ -3535,11 +3726,17 @@ local function torso(parent)
         piece(m,"Plate",V(10,3.8,2),CF(s*5,11.4,-5.6)*tilt,iron)
         piece(m,"Shoulder",V(7,6,9),CF(s*11,12,0)*tilt,coat)
         piece(m,"Seam",V(6,.5,7),CF(s*12,15.2,0)*tilt,amber,glow)
+        piece(m,"Pauldron",V(7.5,2.5,10),CF(s*11,14,-.4)*tilt,iron)
+        piece(m,"Plate rim",V(9,.24,.46),CF(s*5,12.6,-6.6)*tilt,brass)
+        for j=0,1 do
+            piece(m,"Rib armor",V(7.8,1.4,1.4),CF(s*3.8,4+j*1.85,-4.25)*tilt,navy)
+        end
+        piece(m,"Channel",V(7.8,.29,.45),CF(s*3.8,4.82,-5)*tilt,amber,glow)
         piece(m,"Floating shard",V(4,4,5),CF(s*14,18,0)*A(.2,0,s*.65),brass)
     end
     piece(m,"Socket",V(5,5,2),CF(0,9,-6)*A(0,0,pi/4),coat)
     piece(m,"Rift",V(3.4,3.4,1),CF(0,9,-7)*A(0,0,pi/4),amber,glow)
-    piece(m,"Core",V(1.7,1.7,1),CF(0,9,-7.2)*A(0,0,pi/4),white,glow)
+    piece(m,"Core",V(2.25,2.25,1),CF(0,9,-7.36)*A(0,0,pi/4),white,glow)
     return m
 end
 local function beacon(parent)
@@ -3550,6 +3747,8 @@ local function beacon(parent)
         piece(m,"Fold",V(2,12,10),CF(6*s,9,-2)*A(0,0,s*.17),iron)
         piece(m,"Peak",V(9,2.6,12),CF(3*s,15,-1.3)*A(0,0,-s*.44),navy)
         piece(m,"Edge",V(7,.35,.4),CF(3*s,13.7,-7.3)*A(0,0,-s*.44),brass)
+        piece(m,"Temple",V(1.34,8,2.4),CF(s*6.02,9,-6.27)*A(0,0,s*.16),navy)
+        piece(m,"Brow",V(8.4,.48,.41),CF(s*3.15,14.4,-7.45)*A(0,0,-s*.44),iron)
         local eye=CF(s*2.6,10.2,-6.6)*A(0,0,s*.36)
         piece(m,"Eye",V(3.6,1.22,.42),eye,hot,glow)
         piece(m,"Glare",V(2.9,.61,.3),eye*CF(0,0,-.25),white,glow)
@@ -3579,6 +3778,8 @@ function Giant.new(parent)
         piece(arm,"Energy",V(3,14,3),CF(0,-7,0),amber,glow)
         piece(arm,"Upper",V(5,6,5),CF(0,-3,0),navy)
         piece(arm,"Bracer",V(6,5,6),CF(0,-10,0),iron)
+        piece(arm,"Cuff",V(6.4,.75,6.4),CF(0,-11.7,0),brass)
+        piece(arm,"Cuff light",V(6.14,.32,6.14),CF(0,-11,0),amber,glow)
         piece(arm,"Palm",V(5.5,3.5,5.5),CF(0,-15,0),coat)
         for j=-1,1 do
             piece(arm,"Talon",V(1.18,5,1.5),CF(j*1.95,-18.4,-1.6)*A(.35,0,j*.09),brass)
@@ -4888,6 +5089,21 @@ return Stages
 			<int64 name="SourceAssetId">-1</int64>
 			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 			<UniqueId name="UniqueId">003e3ae0b8edc5f60b3d5b9600000c6e</UniqueId>
+		</Properties>
+	</Item>
+	<Item class="ServiceVisibilityService" referent="RBX73C0DF7915404B7F82D072E4B5530CA8">
+		<Properties>
+			<BinaryString name="HiddenServices">AAAAAA==</BinaryString>
+			<BinaryString name="VisibleServices">AAAAAA==</BinaryString>
+			<BinaryString name="AttributesSerialize"></BinaryString>
+			<SecurityCapabilities name="Capabilities">0</SecurityCapabilities>
+			<bool name="DefinesCapabilities">false</bool>
+			<UniqueId name="HistoryId">00000000000000000000000000000000</UniqueId>
+			<string name="Name">ServiceVisibilityService</string>
+			<BinaryString name="SerializedOverrides"></BinaryString>
+			<int64 name="SourceAssetId">-1</int64>
+			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
+			<UniqueId name="UniqueId">003e3ae0b8edc5f60b3d5b9600000c7f</UniqueId>
 		</Properties>
 	</Item>
 	<Item class="VideoService" referent="RBX863076DD7F624F6B87D315FF997787CF">
