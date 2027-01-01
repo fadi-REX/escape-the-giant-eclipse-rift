@@ -31,7 +31,7 @@
 			<token name="MapTVRemoteToGamepadKeycodes">0</token>
 			<token name="MeshPartHeadsAndAccessories">0</token>
 			<token name="MeshStreamingAndImprovedLods">0</token>
-			<token name="ModelStreamingBehavior">0</token>
+			<token name="ModelStreamingBehavior">2</token>
 			<token name="NextGenerationPhysicsSolver">0</token>
 			<token name="NextGenerationReplication">0</token>
 			<token name="ParticlesUseDynamicWind">0</token>
@@ -49,10 +49,10 @@
 			<token name="SignalBehavior2">0</token>
 			<token name="StreamOutBehavior">0</token>
 			<bool name="StreamingAdaptiveRadius">false</bool>
-			<bool name="StreamingEnabled">false</bool>
-			<token name="StreamingIntegrityMode">0</token>
+			<bool name="StreamingEnabled">true</bool>
+			<token name="StreamingIntegrityMode">3</token>
 			<int name="StreamingMinRadius">64</int>
-			<int name="StreamingTargetRadius">1024</int>
+			<int name="StreamingTargetRadius">256</int>
 			<bool name="TerrainWeldsFixed">true</bool>
 			<token name="TouchEventsUseCollisionGroups">0</token>
 			<bool name="TouchesUseCollisionGroups">false</bool>
@@ -885,7 +885,7 @@ local function lastRun()
     local lowMotion=still()
     local panels={}
     for i=0,7 do
-        local depth=2118+i*12
+        local depth=(me:GetAttribute("CourseDepth") or 0)+23*96+6+i*12
         local pair=group(debris)
         for _,s in ipairs({-1,1}) do
             part(pair,V(1,3,9),s*30,1.5,-depth,navy)
@@ -924,138 +924,649 @@ local function lastRun()
         end
     end)
 end
+local pi,sin,cos=math.pi,math.sin,math.cos
+local function ease(t)
+    t=math.clamp(t,0,1)
+    return t*t*(3-2*t)
+end
+local function block(parent,size,frame,tint,lit,shape)
+    local p=part(parent,size,0,0,0,tint,lit)
+    p.CFrame=frame
+    if shape then p.Shape=shape end
+    return p
+end
+local function link(p,a,b)
+    p.Size=V(p.Size.X,p.Size.Y,(b-a).Magnitude)
+    p.CFrame=CFrame.lookAt((a+b)*.5,b)
+end
+local function fade(parent,colors)
+    local grad=Instance.new("UIGradient")
+    grad.Color=ColorSequence.new(colors)
+    grad.Rotation=90
+    grad.Parent=parent
+    return grad
+end
+local function frame(parent,x,y,w,h,tint)
+    local v=Instance.new("Frame")
+    v.Position=UDim2.fromScale(x,y)
+    v.Size=UDim2.fromScale(w,h)
+    v.BackgroundColor3=C(tint)
+    v.BorderSizePixel=0
+    v.Parent=parent
+    return v
+end
+local function harbor(screen,world)
+    local sky=frame(screen,0,0,1,1,"FFFFFF")
+    local key=ColorSequenceKeypoint.new
+    fade(sky,{key(0,C("342958")),key(.25,C("B35A80")),key(.46,C("FFA169")),
+        key(.56,C("FFE2A3")),key(1,C("C97376"))})
+    local sun=frame(sky,.77,.30,.21,.21,"FFEDAE")
+    sun.SizeConstraint=Enum.SizeConstraint.RelativeYY
+    sun.AnchorPoint=Vector2.new(.5,.5)
+    Instance.new("UICorner",sun).CornerRadius=UDim.new(1,0)
+    for i=1,5 do
+        local halo=frame(sun,.5,.5,1+i*.36,1+i*.36,"FFCE73")
+        halo.AnchorPoint=sun.AnchorPoint
+        halo.BackgroundTransparency=.92+i*.009
+        Instance.new("UICorner",halo).CornerRadius=UDim.new(1,0)
+    end
+    local shadow=frame(sun,.5,.45,.90,.90,"522C58")
+    shadow.AnchorPoint=sun.AnchorPoint
+    Instance.new("UICorner",shadow).CornerRadius=UDim.new(1,0)
+    -- Low, staggered banks of silhouettes leave a clear skyline behind the action.
+    local rng=Random.new(154)
+    for i=-10,10 do
+        local h=rng:NextNumber(5,19)
+        local x=i*12
+        part(world,V(12.1,h,10),x,h*.5,-96,"834967")
+        if i%2==0 then
+            part(world,V(6,h*.2,6),x+1,h*1.1,-96,"834967")
+        end
+        local k=h*.54
+        part(world,V(10,k,8),x+4,k*.5,-78,"493652")
+        if i%3==0 then
+            part(world,V(.36,6,.36),x,h+3,-96,navy)
+            part(world,V(.8,.8,.8),x,h+6,-96,"FF8758",true)
+        end
+        for j=1,2 do part(world,V(2+(i+j)%3,.25,.25),x+(i%3)*1.5,k-j*2,-73.8,"FFC27D",true) end
+    end
+    part(world,V(360,2,200),0,-1,-27,"21445B")
+    for i=1,58 do
+        local z=rng:NextNumber(-59,14)
+        local goldPath=i%3==0
+        local x=goldPath and 17+z*.13+rng:NextNumber(-5,5) or rng:NextNumber(-50,50)
+        part(world,V(rng:NextNumber(1,8),.05,rng:NextNumber(.1,.48)),x,.036,z,
+            goldPath and "FFB16A" or i%2==0 and "47758A" or "172F4A")
+    end
+    -- Broken bands in the water catch the sky and the giant's reflection.
+    for i=1,24 do
+        local z=-40+i*2.35
+        local width=rng:NextNumber(2,8)
+        local x=17-z*.28+rng:NextNumber(-2.8,2.8)
+        part(world,V(width,.07,.28+i*.025),x,.04,z,i%3==0 and "FFE2A4" or "D68767")
+        if i>10 then
+            part(world,V(width*1.9,.05,.6),-20+rng:NextNumber(-3,3),.05,z,i%4==0 and "734080" or "182B49")
+        end
+    end
+    return sun,shadow
+end
+
+local function ferry(world)
+    local boat=group(world)
+    boat.Name="Bellwater rescue"
+    local function fit(size,x,y,z,tint,light)
+        return part(boat,size,x,y,z,tint,light)
+    end
+    -- Raised prow, rub rails, open aft deck and a wraparound wheelhouse.
+    fit(V(18,3.8,8),-1,1,0,"B74731")
+    fit(V(18.25,.78,8.28),-1,.52,0,navy)
+    fit(V(18.42,.25,8.45),-1,2.7,0,"13243B")
+    fit(V(18.2,.23,8.28),-1,2.98,0,"C89567")
+    for i=1,5 do
+        local w=8.2-i^1.45*.72
+        fit(V(1.05,3.4,w),7.52+i,1.42+i*.08,0,"CC5034")
+        fit(V(1.05,.29,w+.16),7.52+i,3.14+i*.08,0,cream)
+    end
+    fit(V(8,3.8,6.6),3.7,4.9,0,cream)
+    fit(V(8.1,1.67,6.74),3.7,5.63,0,"112942")
+    fit(V(9,.32,7.36),3.7,6.95,0,navy)
+    fit(V(8.9,.13,7.26),3.7,7.17,0,"FFAD54",true)
+    fit(V(4,.59,3),4.3,7.47,0,cream)
+    fit(V(.16,3.7,.16),3.4,9.25,0,navy)
+    fit(V(2.4,.15,.2),3.4,10,0,navy)
+    fit(V(.42,.42,.42),3.4,11.1,0,cyan,true)
+    fit(V(1.3,1.9,1.6),1.2,8,0,navy)
+    fit(V(1.36,.42,1.65),1.2,8.45,0,"FF6638")
+    for _,s in {-1,1} do
+        for j=0,4 do fit(V(.18,1.8,.18),-.23+j*1.98,5.6,s*3.34,cream) end
+        fit(V(8,.15,.16),3.72,6.26,s*3.44,"FFC77F",true)
+        fit(V(18,.14,.12),-1,2.31,s*4.06,cream)
+        fit(V(9.6,.105,.105),-5.22,4.36,s*4,cream)
+        for j=0,4 do fit(V(.094,1.36,.094),-9.9+j*2.35,3.72,s*4,cream) end
+        fit(V(.5,.32,.5),7.6,7.33,s*3.28,s==1 and "3AFFCF" or "FF4935",true)
+    end
+    fit(V(.1,.11,8),-9.92,4.36,0,cream)
+    for j=0,9 do
+        local a=pi*j/5
+        block(boat,V(.57,.33,.31),CF(-1.64,4,4.1)*A(0,0,a)*CF(0,.78,0),j%3==0 and cream or "FF5C29")
+    end
+    -- Contact shadow, canvas stripe, glazing and mooring fenders.
+    block(boat,V(3.6,.035,2.1),CF(-5.4,3.114,.9),"67483E",false,Enum.PartType.Ball)
+    for i=0,3 do
+        block(boat,V(.31,1.3,.04),CF(.33+i*1.98,5.55,3.39)*A(0,0,-.38),"435B72")
+    end
+    for _,x in {-8.6,6.6} do
+        block(boat,V(.78,1.95,.78),CF(x,1.93,4.23),"162034",false,Enum.PartType.Ball)
+        fit(V(.09,.9,.09),x,3,4.19,cream)
+        fit(V(.82,.18,.81),x,2.12,4.23,"70828A")
+    end
+    local wash={}
+    local shadow=block(world,V(25,.18,12),CF(),"0D2137",false,Enum.PartType.Ball)
+    for i=1,24 do
+        local p=part(world,V(i>16 and 2 or 1.7+i*.29,.12,.32),0,0,0,i%3==1 and "C9F7EE" or "69B7C7")
+        wash[i]=p
+    end
+    return boat,wash,shadow
+end
+
+-- Replicate only a local, script-free copy. The winner stays under lobby control.
+local function passenger(world)
+    local char=me.Character
+    if not char then return end
+    local before=char.Archivable
+    char.Archivable=true
+    local ok,model=pcall(function() return char:Clone() end)
+    char.Archivable=before
+    if not ok or not model then return end
+    local hum=model:FindFirstChildOfClass("Humanoid")
+    local root=model:FindFirstChild("HumanoidRootPart")
+    if not hum or not root then model:Destroy() return end
+    local joints={}
+    for _,item in model:GetDescendants() do
+        if item:IsA("LuaSourceContainer") or item:IsA("Animator") or item:IsA("Tool")
+            or item:IsA("Sound") or item:IsA("ParticleEmitter") or item:IsA("BillboardGui") then
+            item:Destroy()
+        elseif item:IsA("BasePart") then
+            item.LocalTransparencyModifier=0
+            item.CanCollide=false
+            item.Anchored=item==root
+        elseif item:IsA("AnimationConstraint") or item:IsA("Motor6D") then
+            joints[item.Name:gsub(" ","")]=item
+            item.Transform=CF()
+        end
+    end
+    hum.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None
+    model.Name="Survivor"
+    model.PrimaryPart=root
+    model.Parent=world
+    local stance=root.Size.Y*.5+hum.HipHeight
+    local classic=hum.RigType==Enum.HumanoidRigType.R6
+    if classic then stance+=model["Left Leg"].Size.Y end
+    local function pose(name,cf)
+        local joint=joints[name]
+        if joint then
+            if classic and joint:IsA("Motor6D") then
+                local basis=joint.C0.Rotation
+                cf=basis:Inverse()*cf*basis
+            end
+            joint.Transform=cf
+        end
+    end
+    return function(deck,t,hit)
+        local turn=ease((t-1.94)/1.13)
+        local lift=ease((t-3.05)/.55)
+        local pump=sin(pi*ease((t-3.65)/.67))
+        local breath=.04*sin(t*4)
+        local crouch=.5*hit+.12*pump
+        local offset=CF(-5.4,3.1+stance-crouch,.9)*A(0,pi+.64-.73*turn,0)
+        model:PivotTo(deck*offset)
+        pose("Waist",A(-.21*hit+breath,.28*(1-turn),-.08*lift))
+        pose("Neck",A(.08-.15*hit,.39*(1-turn)-.13*turn,.06*lift))
+        pose("RightShoulder",A(.44+hit*.34+lift*1.98-.64*pump,0,.24+.26*lift))
+        pose("RightElbow",A(.41+.46*lift+.40*pump,0,0))
+        pose("LeftShoulder",A(.10+.74*hit+breath,0,-.17-.34*hit))
+        pose("LeftElbow",A(.27+.6*hit,0,0))
+        for _,side in {"Right","Left"} do
+            pose(side.."Hip",A(crouch,0,0))
+            pose(side.."Knee",A(-2*crouch,0,0))
+            pose(side.."Ankle",A(crouch,0,0))
+        end
+    end,stance
+end
+-- Checkpoint effects stay on this client. Only the next pad has a veil.
+local function glow(p,seconds,goal,delay)
+    Tween:Create(p,TweenInfo.new(seconds,Enum.EasingStyle.Quad,Enum.EasingDirection.Out,0,false,delay or 0),goal):Play()
+end
+local function ring(parent,origin,tint,radius,life,count)
+    for i=1,count do
+        local axis=CF(origin)*A(0,2*pi*i/count,0)
+        local k=2*math.tan(pi/count)
+        local p=block(parent,V(k,.09,.28),axis*CF(0,0,1),tint,true)
+        glow(p,life,{Size=V(radius*k,.045,.06),CFrame=axis*CF(0,0,radius),Transparency=1})
+    end
+end
+
+-- Compact local silhouette also works if streaming unloaded the real giant.
+local function phantom(world)
+    local body,hood=group(world),group(world)
+    body.Name,hood.Name="Rift armor","Void hood"
+    part(body,V(17,12,10),0,8,0,"262742")
+    part(hood,V(13,11,11),0,9,.5,"262742")
+    part(hood,V(11,10,2),0,9,-5.5,"080513")
+    for _,s in {-1,1} do
+        block(body,V(8,6,9),CF(s*11,12,0)*A(0,0,s*.38),"464967")
+        block(body,V(10,.62,1),CF(s*5,9,-5.55)*A(0,0,s*.38),"933DFF",true)
+        block(hood,V(9,2.6,12),CF(3*s,15,-1.3)*A(0,0,-s*.44),"464967")
+        block(hood,V(2,12,10),CF(6*s,9,-2)*A(0,0,s*.17),"464967")
+        local eye=CF(s*2.6,10.2,-6.6)*A(0,0,s*.36)
+        block(hood,V(3.6,1.22,.42),eye,"FF41CF",true)
+        block(hood,V(2.9,.61,.3),eye*CF(0,0,-.25),"FFF0FF",true)
+        block(hood,V(3.9,.56,.45),CF(s*2.1,6.6,-6.65)*A(0,0,s*.42),"FF41CF",true)
+    end
+    block(body,V(3.4,3.4,1),CF(0,9,-6)*A(0,0,pi/4),"933DFF",true)
+    return body,hood
+end
+local function growl(parent)
+    local rumble=cue(parent,.42,.45,true)
+    glow(rumble,.85,{PlaybackSpeed=.24,Volume=0},.1)
+    local voice=cue(parent,.58,.34,false,"rbxasset://sounds/action_jump_land.mp3")
+    glow(voice,.57,{PlaybackSpeed=.29,Volume=0})
+end
+
+-- After a flight, the claw snaps shut beside the landing, outside the running line.
+local function nearMiss(fx,center,side,tint)
+    local body,hood=phantom(fx)
+    local upper=part(fx,V(4.5,4.5,1),0,0,0,"262742")
+    local lower=part(fx,V(5.1,5.1,1),0,0,0,"464967")
+    local palm=part(fx,V(5.5,3.7,5),0,0,0,"100F21")
+    local band=part(fx,V(5.7,.45,5.2),0,0,0,"AD72FF",true)
+    local claws={}
+    for j=-1,1 do claws[j]=part(fx,V(1.05,4.5,1.4),0,0,0,"AA90D8") end
+    local start,impact=os.clock(),false
+    growl(fx)
+    local function pose(t)
+        local reach=ease(t/.48)-ease((t-.58)/.57)
+        local emerge=ease(t/.25)-ease((t-.7)/.49)
+        local face=center+V(side*(26-7*reach),-12+22*emerge,-23+4*reach)
+        local look=CFrame.lookAt(face,center+V(0,3,-4))
+        hood:PivotTo(look*CF(0,-9,0))
+        body:PivotTo(CF(face-V(0,22,0))*A(0,side*pi*.68,0))
+        local wrist=center+V(side*(24-16*reach),-7+19*emerge-8*reach,-6+4*reach)
+        local shoulder=face+V(side*2,-9,10)
+        local elbow=(shoulder+wrist)*.5+V(side*5,3,7)
+        link(upper,shoulder,elbow)
+        link(lower,elbow,wrist)
+        local base=CF(wrist)*A(0,side*.4,side*(.35-.74*reach))
+        palm.CFrame,band.CFrame=base,base*CF(0,1.42,0)
+        for j,p in claws do
+            p.CFrame=base*CF(j*1.72,-1.2,-1)*A(.88-1.6*ease((t-.34)/.24),0,j*.12)*CF(0,-2,0)
+        end
+        if t>=.46 and not impact then
+            impact=true
+            cue(fx,.7,.42,false,"rbxasset://sounds/action_jump_land.mp3")
+            ring(fx,center+V(side*8,.19,-2),tint,5,.38,10)
+        end
+    end
+    pose(0)
+    local conn
+    conn=Run.Heartbeat:Connect(function()
+        local t=os.clock()-start
+        if not fx.Parent or t>=1.2 then conn:Disconnect() fx:Destroy() return end
+        pose(t)
+    end)
+end
+
+local veil,burst
+local function curtain(center,tint)
+    local model=group(workspace)
+    model.Name="CheckpointVeil"
+    for _,s in {-1,1} do
+        local panel=block(model,V(12.96,6,.06),CF(center+V(s*6.5,3,0)),tint,true)
+        panel.Transparency=.915
+        for i=0,2 do
+            local frame=CF(center+V(s*(12.42-i*.48),3.12+i*.26,0))*A(0,0,-s*.16)
+            local p=block(model,V(.14,6-i*.68,.16),frame,i==0 and cream or tint,true)
+            p.Transparency=.12+.21*i
+        end
+        block(model,V(12.9,.075,.08),CF(center+V(s*6.5,6,0)),tint,true).Transparency=.38
+    end
+    return model
+end
+local function celebrate(stage)
+    local low=still()
+    local forge=me:GetAttribute("CourseId")==2
+    local tint=forge and "FFD163" or "55F7D2"
+    local center=V(0,0,-(me:GetAttribute("CourseDepth") or 0)-stage*96-5)
+    local flight=stage%5==0
+    local fx=group(workspace)
+    fx.Name=flight and "FlightEscape" or "CheckpointBurst"
+    burst=fx
+    Debris:AddItem(fx,flight and 1.28 or .67)
+    local root=me.Character and me.Character:FindFirstChild("HumanoidRootPart")
+    local pos=root and root.Position or center
+    local origin=center+V(math.clamp(pos.X,-12,12),.16,math.clamp(pos.Z-center.Z,-5,5))
+    cue(fx,forge and 1.27 or 1.12,.19)
+    local wash=block(fx,V(25.6,.035,11.8),CF(center+V(0,.085,0)),tint,true)
+    wash.Transparency=low and .8 or .62
+    glow(wash,.56,{Transparency=1})
+    if low then return end
+    local compact=workspace.CurrentCamera.ViewportSize.Y<650 or game:GetService("UserInputService").TouchEnabled
+    ring(fx,origin,tint,10,.53,compact and 12 or 18)
+    local light=Instance.new("PointLight")
+    light.Color,light.Range,light.Brightness,light.Parent=C(tint),14,2,wash
+    glow(light,.51,{Brightness=0})
+    for _,s in {-1,1} do
+        for j=0,3 do
+            local z=4.5-j*3
+            local p=block(fx,V(.22,.09,2.85),CF(center+V(s*12.38,.14,z)),tint,true)
+            p.Transparency=1
+            local rise=Tween:Create(p,TweenInfo.new(.06,Enum.EasingStyle.Quad,Enum.EasingDirection.Out,0,false,j*.055),{Transparency=.03})
+            rise.Completed:Once(function()
+                if p.Parent then glow(p,.29,{Transparency=1},.08) end
+            end)
+            rise:Play()
+        end
+        local arrow=block(fx,V(3,.08,.54),CF(center+V(s*1.17,.155,-3))*A(0,-s*.62,0),cream,true)
+        glow(arrow,.39,{Position=arrow.Position-V(0,0,3),Transparency=1},.13)
+    end
+    local count=compact and 8 or 14
+    for i=1,count do
+        local s=i%2==0 and 1 or -1
+        local a=(i-.5)/count
+        local at=origin+V(s*(.55+3*a),.4+i%4*.78,-.6)
+        local shard=block(fx,V(.18+i%3*.13,.68+a,.075),CF(at)*A(0,0,s*.63),i%3==0 and cream or tint,true,Enum.PartType.Wedge)
+        local goal=at+V(s*(2+5*a),1.6+i%3*1.1,-2-i%4)
+        glow(shard,.37+a*.24,{CFrame=CF(goal)*A(2*a,s*2,s*3),Size=V(.04,.18,.04),Transparency=1})
+    end
+    if flight then nearMiss(fx,center,stage%10==0 and -1 or 1,tint) end
+end
+local previous,race=me:GetAttribute("Stage"),me:GetAttribute("RaceId")
+local function checkpoint()
+    local nextStage,currentRace=me:GetAttribute("Stage"),me:GetAttribute("RaceId")
+    local running=me:GetAttribute("Status")=="Running"
+    local crossed=running and race==currentRace and previous and nextStage==previous+1
+    previous,race=nextStage,currentRace
+    if veil then veil:Destroy() veil=nil end
+    if burst then burst:Destroy() burst=nil end
+    if not running or not nextStage then return end
+    if nextStage%5~=0 and not still() then
+        local z=-(me:GetAttribute("CourseDepth") or 0)-nextStage*96-1
+        veil=curtain(V(0,0,z),me:GetAttribute("CourseId")==2 and "FFD163" or "55F7D2")
+    end
+    if crossed then celebrate(nextStage-1) end
+end
+for _,key in {"Stage","Status","RaceId"} do
+    me:GetAttributeChangedSignal(key):Connect(checkpoint)
+end
+checkpoint()
+
+-- The water buckles on impact, then two flares bloom behind the returning ferry.
+local function victoryEffects(world,forge)
+    local wave,sparks={},{}
+    local tint=forge and "FFD163" or "55F7D2"
+    for i=1,16 do
+        wave[i]=block(world,V(1,.09,.38),CF(),"C6F9FF",true)
+    end
+    for i=1,28 do
+        local p=block(world,V(.18,.18,1),CF(),i%3==0 and "FFF1BB" or tint,true)
+        sparks[i]=p
+    end
+    return function(t)
+        local u=math.clamp((t-1.42)/1.12,0,1)
+        if u<1 or wave[1].Transparency~=1 then
+            local r=.3+17*(1-(1-u)^2)
+            for i,p in wave do
+                p.Size=V(r*.38,.09,.44-.36*u)
+                p.CFrame=CF(-6,.16,0)*A(0,i*pi/8,0)*CF(0,0,r)
+                p.Transparency=u==0 and 1 or .17+.83*u
+            end
+        end
+        for i,p in sparks do
+            local right=i<=14
+            local age=t-(right and 3.04 or 3.91)
+            if age>0 and age<1.38 then
+                local angle=i*pi/7
+                local v=V(cos(angle),sin(angle),.28*sin(angle*3))*(i%2==0 and 9 or 6)
+                local point=(right and V(22,10,-16) or V(8,11,-14))+v*age-V(0,4*age^2,0)
+                p.CFrame=CFrame.lookAt(point,point+v-V(0,8*age,0))
+                p.Transparency=ease((age-.37)/1.01)
+            elseif p.Transparency~=1 then p.Transparency=1 end
+        end
+    end
+end
+
+local function pursuit(world)
+    local map=workspace:FindFirstChild("BellwaterFork")
+    local runner=map and map:FindFirstChild("Rift Runner")
+    local function armor(name)
+        local src=runner and runner:FindFirstChild(name)
+        if not src then return end
+        local model=src:Clone()
+        model:PivotTo(CF())
+        model.Parent=world
+        return model
+    end
+    local body,hood,far=armor("Split cuirass"),armor("Void hood"),armor("Shard claw")
+    if not body or not hood or not body:FindFirstChild("Chest") or not hood:FindFirstChild("Void") then
+        if body then body:Destroy() end
+        if hood then hood:Destroy() end
+        body,hood=phantom(world)
+    end
+    part(body,V(15,9,10),0,-4,0,"161526")
+    local upper=part(world,V(5.3,5.3,10),0,0,0,"27233E")
+    local lower=part(world,V(6.1,6.1,10),0,0,0,"555478")
+    local elbow=block(world,V(6,6,6),CF(),"87729E",false,Enum.PartType.Ball)
+    local hand=group(world)
+    part(hand,V(4.5,3.8,6),.2,0,0,"262742")
+    part(hand,V(.79,5.6,6.4),-1.6,0,0,"8E67B9")
+    part(hand,V(.35,5.7,6.45),-1.34,0,0,"FF52D1",true)
+    local digits={}
+    for i=-1,1 do
+        part(hand,V(3.1,1.8,1.55),2.6,.39,i*1.95,"544A73")
+        digits[i]=part(world,V(2.85,1.33,1.45),0,0,0,"967FAC")
+    end
+    block(hand,V(3.5,1.7,1.5),CF(1.48,-1.34,3)*A(.16,-.48,-.4),"786B94")
+    local spray={}
+    for i=1,20 do
+        local v=V(cos(i*2.4)*(6+i%6),10+i%6*2,sin(i*2.4)*9)
+        local drop=block(world,V(.4,.4,1.2),CF(),"B6ECF1",true,Enum.PartType.Ball)
+        table.insert(spray,{p=drop,v=v})
+    end
+    return function(t)
+        local wind=ease(t/.64)
+        local strike=ease((t-.63)/.94)
+        local pull=ease((t-1.68)/1.36)
+        local reach=strike-pull
+        local chest=CF(-23+3*reach,1.1-.85*reach,-12+1.6*reach)*A(0,-2.62-.13*reach,-.13*reach)
+        body:PivotTo(chest)
+        local face=chest*V(0,22.4,0)
+        hood:PivotTo(CFrame.lookAt(face,V(4+t*4,4,8))*CF(0,-9,0))
+        if far then far:PivotTo(chest*CF(11,12,0)*A(.32,0,.33)) end
+        local shoulder=chest*V(-11,12,0)
+        local wrist=V(-16+wind*3+3.45*strike-6*pull,13+5*wind-17.5*strike+7*pull,-3+3*reach)
+        -- Equal-length arm links meet at a bent elbow, even on the backswing.
+        local delta=wrist-shoulder
+        local pole=V(-1,.18,.55)
+        local bend=(pole-delta.Unit*pole:Dot(delta.Unit)).Unit
+        local joint=(wrist+shoulder)*.5+bend*math.sqrt(math.max(0,11.3^2-delta.Magnitude^2*.25))
+        elbow.Position=joint
+        link(upper,shoulder,joint)
+        link(lower,joint,wrist)
+        local palm=CF(wrist)*A(0,-.08,.88*(1-strike)-.28*reach+.18*pull)
+        hand:PivotTo(palm)
+        local curl=.3+.65*(1-strike)+ease((t-1.36)/.42)
+        for i,p in digits do
+            p.CFrame=palm*CF(4,.4,i*1.95)*A(0,-i*.13,-curl)*CF(1.3,0,0)
+        end
+        for i,d in spray do
+            local u=t-1.43-i%4*.035
+            local pos=V(-6,0,.5)+d.v*u-V(0,23*u*u,0)
+            if u>0 and pos.Y>0 then
+                d.p.Transparency=.13
+                d.p.CFrame=CFrame.lookAt(pos,pos+d.v-V(0,46*u,0))
+            else d.p.Transparency=1 end
+        end
+    end
+end
+
 local finish
 local function film()
     if finish then return end
-    local race=me:GetAttribute("RaceId")
     local screen=Instance.new("ScreenGui")
     screen.Name="LastDeparture"
     screen.ResetOnSpawn=false
     screen.DisplayOrder=50
+    screen.ScreenInsets=Enum.ScreenInsets.None
     screen.Parent=gui
-    local view=Instance.new("ViewportFrame")
-    view.Size=UDim2.fromScale(1,1)
-    view.BackgroundColor3=C("203956")
-    view.Ambient=C("B6BCD2")
-    view.LightColor=C("FFE0AA")
-    view.LightDirection=V(-1,-1,-1)
-    view.Parent=screen
-    local cam=Instance.new("Camera")
-    cam.FieldOfView=36
-    cam.Parent=view
-    view.CurrentCamera=cam
-    local function caption(y,height,words,sz,color)
-        local l=Instance.new("TextLabel")
-        l.Position=UDim2.fromScale(.04,y)
-        l.Size=UDim2.fromScale(.92,height)
-        l.Text,l.Font,l.TextScaled=words,Enum.Font.GothamBold,true
-        l.TextColor3,l.TextStrokeTransparency,l.BackgroundTransparency=C(color),.35,1
-        Instance.new("UITextSizeConstraint",l).MaxTextSize=sz
-        l.Parent=screen
-        return l
-    end
-    local title=caption(.065,.105,"LAST DEPARTURE",40,gold)
-    local names=caption(.76,.08,me.DisplayName.."  •  ON BOARD",23,cream)
-    local skip=Instance.new("TextButton")
-    skip.AnchorPoint=Vector2.new(.5,1)
-    skip.Position=UDim2.fromScale(.5,.99)
-    skip.Size=UDim2.fromOffset(144,42)
-    skip.BackgroundColor3=C(navy)
-    skip.TextColor3=C(cyan)
-    skip.Font=Enum.Font.GothamBold
-    skip.TextSize=16
-    skip.Text="Skip  ›"
-    Instance.new("UICorner",skip)
-    skip.Parent=screen
     local render
-    finish=function()
+    local function close()
+        if finish~=close then return end
+        finish=nil
         if render then render:Disconnect() end
         screen:Destroy()
         me:SetAttribute("FerryFilm",false)
-        finish=nil
     end
-    skip.Activated:Connect(finish)
+    finish=close
     me:SetAttribute("FerryFilm",true)
-    local endFilm=finish
-    task.delay(3.65,function() if finish==endFilm then endFilm() end end)
-
-    part(view,V(350,2,230),0,-1,0,"143147")
-    for i=-10,10 do
-        local h=5+((i*37)%24)
-        part(view,V(9,h,9),i*10,h*.5,-46,navy)
-        part(view,V(5,.6,.3),i*10,h-.7,-41.3,teal)
-        part(view,V(8,.08,.42),i*5,.08,(i*17)%30-16,"468999")
+    local low=still()
+    local duration=low and 3.65 or 5.65
+    task.delay(duration+.3,close)
+    local world=Instance.new("WorldModel")
+    local sun,moon=harbor(screen,world)
+    local view=Instance.new("ViewportFrame")
+    view.Size=UDim2.fromScale(1,1)
+    view.BackgroundTransparency=1
+    view.Ambient=C("AEA5C7")
+    view.LightColor=C("FFE0BC")
+    view.LightDirection=V(-.65,-.8,-.52)
+    view.Parent=screen
+    local cam=Instance.new("Camera")
+    cam.Parent=view
+    view.CurrentCamera=cam
+    world.Parent=view
+    local boat,wash,shadow=ferry(world)
+    local chase=pursuit(world)
+    local forge=me:GetAttribute("CourseId")==2
+    local flourish=not low and victoryEffects(world,forge)
+    if not low then growl(screen) end
+    local hero,stance=passenger(world)
+    local shade=frame(screen,0,.61,1,.39,"0C0D22")
+    local ramp=Instance.new("UIGradient")
+    ramp.Rotation=90
+    ramp.Transparency=NumberSequence.new(1,.07)
+    ramp.Parent=shade
+    local function label(y,h,words,size,color,font)
+        local l=Instance.new("TextLabel")
+        l.Position=UDim2.fromScale(.067,y)
+        l.Size=UDim2.fromScale(.68,h)
+        l.Text,l.Font,l.TextScaled=words,font,true
+        l.TextXAlignment=Enum.TextXAlignment.Left
+        l.TextColor3,l.TextStrokeTransparency,l.BackgroundTransparency=C(color),.75,1
+        Instance.new("UITextSizeConstraint",l).MaxTextSize=size
+        l.Parent=screen
+        return l
     end
-    local pier={}
-    for i=1,5 do
-        local section=group(view)
-        part(section,V(4.4,2,10),0,0,0,teal)
-        part(section,V(4.4,.4,.5),0,.87,5,gold)
-        part(section,V(.75,5,.75),0,-2.5,4,navy)
-        pier[i]=section
-    end
-    local boat=group(view)
-    part(boat,V(21,3.8,9),0,1.1,0,"B94E36")
-    part(boat,V(21.3,.5,9.3),0,2.4,0,cyan,true)
-    part(boat,V(15,4,8),1,5,0,cream)
-    for i=-2,3 do part(boat,V(1.75,1.55,.18),i*2.35,5.25,4,navy) end
-    part(boat,V(16,.45,8.5),1,7,0,teal)
-    part(boat,V(2.5,4,3),-3,9,0,navy)
-    part(boat,V(2.6,.6,3.2),-3,10.5,0,gold)
-    part(boat,V(.25,7,.25),4,10,0,cream)
-    part(boat,V(1.2,1.2,1.2),4,13.2,0,cyan,true)
-    for i=1,5 do
-        part(boat,V(7,.13,.42),-10-i*1.25,.25,1+i*.7,"8AD8DD")
-    end
-    -- A lighthouse keeper reaches from the quay. The fingertips miss the stern.
-    part(view,V(17,24,12),-28,10,-10,teal)
-    part(view,V(12,7,10),-28,26,-10,gold,true)
-    for i=-1,1 do part(view,V(.8,8,1),-28+i*5,26,-5,navy) end
-    part(view,V(16,2,14),-28,30,-10,navy)
-    part(view,V(9,2,9),-28,32,-10,gold)
-    local arm=part(view,V(6,6,9),0,0,0,teal)
-    local hand=group(view)
-    part(hand,V(6,5,6),0,0,0,navy)
-    part(hand,V(2,7,7),-3,0,0,gold)
-    for i=-1,1 do part(hand,V(4,1.45,1.7),4,-.6,i*1.95,navy) end
-    local reduced=still()
+    local title=label(.771,.11,"",64,"FFF7E9",Enum.Font.GothamBlack)
+    local badge=label(.719,.045,(forge and "SOLAR FORGE" or "CYBER OBBY").."   /   25 OF 25",20,forge and "FFCF8F" or "81FFDF",Enum.Font.GothamBold)
+    local names=label(.892,.048,"",22,"FFCF8F",Enum.Font.GothamBold)
+    local skip=Instance.new("TextButton")
+    skip.Name="Skip"
+    skip.AnchorPoint=Vector2.new(1,1)
+    skip.Position=UDim2.fromScale(.94,.94)
+    skip.Size=UDim2.fromOffset(94,42)
+    skip.BackgroundColor3=C("161D31")
+    skip.BackgroundTransparency=.22
+    skip.TextColor3=C("FFF3DD")
+    skip.Font=Enum.Font.GothamMedium
+    skip.TextSize=15
+    skip.Text="Skip  ›"
+    Instance.new("UICorner",skip).CornerRadius=UDim.new(1,0)
+    local edge=Instance.new("UIStroke")
+    edge.Color=C("FFF5DA")
+    edge.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+    edge.Transparency=.6
+    edge.Parent=skip
+    skip.Parent=screen
+    skip.Activated:Connect(close)
+    local progress=frame(screen,0,.994,0,.006,"FFBF76")
+    local race=me:GetAttribute("RaceId")
     local begin=os.clock()
-    local missed=false
-    cue(screen,.35,.34)
-    render=Run.RenderStepped:Connect(function()
-        local elapsed=os.clock()-begin
-        local t=reduced and 1.15 or elapsed
-        for i,section in ipairs(pier) do
-            local drop=math.clamp(t-.12*i,0,.65)
-            section:PivotTo(CF(-32+4.4*i,2-22*drop*drop,0)*A(0,0,-1.7*drop))
-        end
-        local x=3+3*t+t*t
-        boat:PivotTo(CF(x,.13*math.sin(5*t),0)*A(0,0,.022*math.sin(4*t)))
-        local reach=math.exp(-((t-1.05)^2)/.26)
-        local wrist=V(-16+6*reach,16-11*reach,-2)
-        local shoulder=V(-24,17,-8)
-        arm.Size=V(6,6,(wrist-shoulder).Magnitude)
-        arm.CFrame=CFrame.lookAt((wrist+shoulder)*.5,wrist)
-        hand:PivotTo(CF(wrist)*A(0,0,-.17*reach))
-        local focus=V(-6+t*3,11,0)
-        local ratio=view.AbsoluteSize.X/math.max(1,view.AbsoluteSize.Y)
-        cam.CFrame=CFrame.lookAt(focus+V(7,13,math.max(61,56/math.max(.3,ratio))),focus)
-        if elapsed>=1.12 and not missed then
-            missed=true
-            cue(screen,.7,.32,true)
-            cue(screen,1.33,.27)
-            title.Text="GOOD JOB!  •  ESCAPED"
-            local survivors={me.DisplayName}
-            for _,p in ipairs(Players:GetPlayers()) do
-                if race~=nil and p~=me and p:GetAttribute("RaceId")==race and p:GetAttribute("Status")=="Escaped" then table.insert(survivors,p.DisplayName) end
+    local splashed,shown=false,false
+    local function draw(t)
+        local ratio=math.max(.5,view.AbsoluteSize.X/math.max(1,view.AbsoluteSize.Y))
+        local hit=math.exp(-((t-1.62)^2)/.052)
+        local speed=math.min(t,3)
+        local x=.2+speed*2+1.15*speed^2+math.max(0,t-3)*8.9
+        local deck=CF(x,.135*sin(t*4.3)+.29*hit,0)*A(.018*sin(t*4),0,.021*sin(t*3.4)+.034*hit)
+        boat:PivotTo(deck)
+        shadow.CFrame=CF(x,.048,0)
+        if hero then hero(deck,t,hit) end
+        chase(t)
+        if flourish then flourish(t) end
+        for i,p in wash do
+            local s=i%2==0 and 1 or -1
+            local a=(i*.417+t*.83)%1
+            p.CFrame=CF(x-7-13*a,.19+.045*sin(12*t+i),s*(4.4+3*a))*A(0,s*.28,0)
+            if i>16 then
+                p.CFrame=CF(x+12-9*a,.29+.3*sin(pi*a),s*(1.15+4.1*math.sqrt(a)))*A(0,s*.3,0)
             end
+            p.Transparency=.12+.86*a*a
+        end
+        local wide=t<2.77 or not hero
+        moon.Position=UDim2.fromScale(.5-.16*ease((t-1.43)/2.8),.45)
+        moon.BackgroundTransparency=ease((t-1.52)/1.44)
+        sun.Position=wide and UDim2.fromScale(.77,.30) or UDim2.fromScale(.267,.26)
+        if wide then
+            local u=ease(t/2.77)
+            local target=V(-7+8*u,13.2,0)
+            local distance=math.max(58,78/math.max(.3,ratio))
+            cam.FieldOfView=39-2*u
+            cam.CFrame=CFrame.lookAt(target+V(12-10*u,5+u,distance),target)
+        else
+            local u=ease((t-2.77)/2.88)
+            local target=deck*V(-5.4-stance*.47,3.1+stance*1.06,.9)
+            cam.FieldOfView=37-4*u
+            cam.CFrame=CFrame.lookAt(target+V(-2.5+2.9*u,.12-.7*u,math.max(stance*(4.8-.42*u),stance*2.4/ratio)),target)
+        end
+        if not low and t>=1.46 and not splashed then
+            splashed=true
+            cue(screen,.77,.31,true)
+        end
+        if t>=2.77 and not shown then
+            shown=true
+            cue(screen,1.24,.23)
+            local survivors={me.DisplayName}
+            for _,p in Players:GetPlayers() do
+                if race~=nil and p~=me and p:GetAttribute("RaceId")==race and p:GetAttribute("Status")=="Escaped" then
+                    table.insert(survivors,p.DisplayName)
+                end
+            end
+            title.Text="YOU ESCAPED"
             names.Text=table.concat(survivors,"  •  ")
+        end
+        local reveal=ease((t-2.77)/.42)
+        badge.TextTransparency=1-ease((t-2.77)/.27)
+        title.Position=UDim2.fromScale(.067,.771+.027*(1-reveal))
+        title.TextTransparency=1-reveal
+        names.TextTransparency=1-ease((t-2.94)/.42)
+    end
+    draw(low and 4.65 or 0)
+    local initialSize=view.AbsoluteSize
+    render=Run.PreSimulation:Connect(function()
+        local elapsed=os.clock()-begin
+        if elapsed>=duration then close() return end
+        if low and view.AbsoluteSize~=initialSize then
+            initialSize=view.AbsoluteSize
+            draw(4.65)
+        elseif not low then
+            progress.Size=UDim2.fromScale(elapsed/duration,.006)
+            draw(elapsed)
         end
     end)
 end
 local function refresh()
     local status=me:GetAttribute("Status")
-    if status=="Running" and me:GetAttribute("Stage")==23 then lastRun() else clearRun() end
+    if status=="Running" and me:GetAttribute("Stage")==24 then lastRun() else clearRun() end
     if status~="Escaped" and finish then finish() end
 end
 me:GetAttributeChangedSignal("Stage"):Connect(refresh)
@@ -1223,7 +1734,7 @@ local function profile()
     xp.Text = string.format("%d XP total    •    %d XP to level up",points,100-points%100)
     fill.Size = UDim2.fromScale(points%100/100,1)
     local best = personal("PersonalBest") or 0
-    record.Text = "Best  "..(best>0 and string.format("%.1fs",best) or "—").."    •    "..(personal("SaveMode") or "Loading")
+    record.Text = "Cyber Obby best  "..(best>0 and string.format("%.1fs",best) or "—").."    •    "..(personal("SaveMode") or "Loading")
     tabs.Text = friends and "My achievements" or "Friends here"
     if friends then
         log.Text = "FRIENDS IN THIS SERVER\n"..(personal("FriendBoard") or "No times yet")
@@ -1236,13 +1747,13 @@ for _,key in ipairs({"XP","Title","RankLevel","Daily","FriendBoard","PersonalBes
     player:GetAttributeChangedSignal(key):Connect(function() if card.Visible then profile() end end)
 end
 passport.Activated:Connect(function()
-    if not personal("InLobby") then return end
+    if not personal("InLobby") or player:GetAttribute("ChoosingLevel") then return end
     friends = false
     profile()
     card.Visible = true
     animate(card)
 end)
-tabs.Activated:Connect(function() friends = not friends profile() end)
+tabs.Activated:Connect(function() friends = not friends if friends then action:FireServer("Friends") end profile() end)
 close.Activated:Connect(function() card.Visible = false end)
 returnButton.Activated:Connect(function() dismissed = true end)
 -- Retries are server decisions. Reuse a single banner and cancel old fades
@@ -1295,22 +1806,120 @@ local function racing()
 end
 
 local lastSent = {}
-local function send(name)
+local function send(name,id)
     local now = os.clock()
     if personal("FerryFilm") or card.Visible or now-(lastSent[name] or -1)<.18 then return end
     lastSent[name] = now
-    action:FireServer(name)
+    action:FireServer(name,id)
 end
 local function queued()
     return personal("Queued")==true or personal("Status")=="Queued"
 end
+-- The same level picker opens from the plaza, a gate, or the HUD.
+local picker=Instance.new("Frame")
+picker.Name="ChooseLevel"
+picker.AnchorPoint=Vector2.new(.5,.5)
+picker.Position=UDim2.fromScale(.5,.5)
+picker.Size=UDim2.fromScale(.92,.9)
+picker.BackgroundColor3=Color3.fromHex("111729")
+picker.BorderSizePixel=0
+picker.Visible,picker.Active,picker.ZIndex=false,true,9
+picker.Parent=gui
+Instance.new("UISizeConstraint",picker).MaxSize=Vector2.new(620,354)
+Instance.new("UICorner",picker).CornerRadius=UDim.new(0,18)
+Instance.new("UIStroke",picker).Color=Color3.fromHex("506588")
+local function caption(parent,name,x,y,w,h,txt,color,limit)
+    local label=Instance.new("TextLabel")
+    label.Name=name
+    label.BackgroundTransparency=1
+    label.Position,label.Size=UDim2.fromScale(x,y),UDim2.fromScale(w,h)
+    label.Text,label.TextColor3=txt,color
+    label.TextScaled,label.Font,label.ZIndex=true,Enum.Font.GothamBold,12
+    Instance.new("UITextSizeConstraint",label).MaxTextSize=limit
+    label.Parent=parent
+    return label
+end
+local headingText=caption(picker,"Title",.045,.055,.51,.096,"Choose a level",ivory,30)
+headingText.TextXAlignment=Enum.TextXAlignment.Left
+local balance=caption(picker,"Balance",.565,.063,.24,.082,"",amber,19)
+local back=panel("TextButton","Back",100,60,0)
+back.Parent,back.Text,back.ZIndex=picker,"Back",12
+back.Size,back.Position=UDim2.fromScale(.14,.143),UDim2.fromScale(.895,.031)
+local footer=caption(picker,"Help",.03,.86,.94,.096,"",ivory,17)
+local cards={}
+local function closeLevels()
+    picker.Visible=false
+    player:SetAttribute("ChoosingLevel",false)
+end
+for id,name in {"Cyber Obby","Solar Forge"} do
+    local tone=id==1 and mint or amber
+    local b=Instance.new("TextButton")
+    b.Name,b.Text,b.ZIndex="Level"..id,"",10
+    b.Size,b.Position=UDim2.fromScale(.443,.6),UDim2.fromScale(id==1 and .039 or .518,.205)
+    b.BackgroundColor3=Color3.fromHex(id==1 and "164047" or "492E37")
+    b.Parent=picker
+    Instance.new("UICorner",b).CornerRadius=UDim.new(0,14)
+    local rim=Instance.new("UIStroke",b)
+    rim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+    rim.Color=tone
+    caption(b,"Number",.055,.084,.89,.096,"L E V E L   0"..id,tone,15)
+    caption(b,"Course",.03,.204,.94,.183,name,ivory,31)
+    caption(b,"Route",.03,.43,.94,.1,id==1 and "25 stages  /  5 flights" or "EXPERT   /   25 stages",ivory,16)
+    local best=caption(b,"Best",.03,.56,.94,.091,"",tone,15)
+    local cta=caption(b,"Play",.07,.728,.86,.203,"",navy,19)
+    cta.BackgroundTransparency=0
+    Instance.new("UICorner",cta).CornerRadius=UDim.new(0,9)
+    cards[id]={button=b,rim=rim,cta=cta,best=best,tone=tone}
+    b.Activated:Connect(function()
+        if not picker.Visible or not personal("InLobby") or queued() then return end
+        if id==2 and (personal("LevelTokens") or 0)<1 then
+            footer.Text="Finish all 25 Cyber Obby stages to unlock Solar Forge."
+            return
+        end
+        closeLevels()
+        send("Play",id)
+    end)
+end
+local function refreshLevels()
+    local tokens=personal("LevelTokens") or 0
+    balance.Text=tokens..(tokens==1 and " token" or " tokens")
+    footer.Text=tokens==0 and "Finish Cyber Obby to earn a token and unlock Solar Forge."
+        or tokens==1 and "Solar Forge unlocked! Finish it to earn your second token."
+        or "Both levels complete. Replay either to beat your best time."
+    for id,item in cards do
+        local locked=id>tokens+1
+        local best=personal(id==1 and "PersonalBest" or "PersonalBest2") or 0
+        item.best.Text=locked and "Requires 1 token" or best>0 and string.format("Best  %.1fs",best) or id==1 and "Neon skyline" or "Expert • Moving hazards"
+        item.cta.Text=locked and "Locked" or tokens>=id and "Replay" or "Play"
+        item.cta.BackgroundColor3=locked and Color3.fromHex("CFB8B8") or item.tone
+        item.button.AutoButtonColor=not locked
+    end
+end
+local function browse(id)
+    if not personal("InLobby") or racing() or card.Visible or queued() or personal("FerryFilm") then return end
+    for i,item in cards do item.rim.Thickness=id==i and 3 or 1 end
+    player:SetAttribute("ChoosingLevel",true)
+    picker.Visible=true
+    refreshLevels()
+    if input.PreferredInput==Enum.PreferredInput.Gamepad then guiService.SelectedObject=cards[id or 1].button end
+    animate(picker)
+end
+for _,k in {"LevelTokens","PersonalBest","PersonalBest2","SaveMode"} do
+    player:GetAttributeChangedSignal(k):Connect(function() if picker.Visible then refreshLevels() end end)
+end
+back.Activated:Connect(closeLevels)
 local function join()
-    if personal("InLobby") and not racing() then send(queued() and "Unready" or "Play") end
+    if personal("FerryFilm") or not personal("InLobby") or racing() then return end
+    if queued() then send("Unready") else browse() end
 end
 button.Activated:Connect(join)
 input.InputBegan:Connect(function(key,consumed)
     if consumed then return end
-    if key.KeyCode==Enum.KeyCode.E then join() end
+    if key.KeyCode==Enum.KeyCode.E then join()
+    elseif key.KeyCode==Enum.KeyCode.ButtonB then closeLevels() end
+end)
+game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt,p)
+    if p==player and prompt.Name=="Browse" then browse(prompt:GetAttribute("Level")) end
 end)
 leave.Activated:Connect(function()
     if not racing() then return end
@@ -1346,12 +1955,45 @@ local function layoutHeader(width,height)
         fit(details,368,39,76,17)
         fit(retry,368,39,76,17)
     end
-    passport.Position=UDim2.new(.5,0,0,phone and 59 or 117)
 end
 local function stopwatch(seconds)
     local tenths=math.floor(math.max(seconds,0)*10)
     return string.format("%d:%02d.%d",math.floor(tenths/600),math.floor(tenths/10)%60,tenths%10)
 end
+-- Give directions in the pilot's frame of reference, in the existing small HUD.
+local directions={
+    ["PICK A SIDE"]="Pass left or right",
+    ["WIDE DIVIDER"]="Stay to one side",
+    ["CLIMB"]="Fly above the red wall",
+    ["DIVE"]="Fly below the red wall",
+    ["BANK LEFT"]="Go left",
+    ["BANK RIGHT"]="Go right",
+    ["SLIDE LEFT"]="Go left",
+    ["LOW CROSSING"]="Stay low",
+    ["HIGH VOLTAGE"]="Stay high",
+    ["SWEEP"]="Dodge the moving bar",
+    ["SLIDING COLUMN"]="Pass beside the column",
+    ["JAWS • Set altitude"]="Fly between the jaws",
+    ["JAWS • Line up"]="Fly between the jaws",
+    ["SCISSORS • Stay off diagonals"]="Dodge the diagonal blades",
+    ["ORBIT • Find a gap"]="Fly between the mines",
+    ["SPLIT + SWEEP"]="Dodge both bars",
+    ["CROSSFIRE"]="Dodge the bars and mine",
+    ["SLALOM"]="Stay low on the right",
+    ["UNDERCUT"]="Stay low and dodge the bar",
+    ["FALLING EDGE"]="Stay low",
+    ["RIGHT OR LOW"]="Go right or low",
+    ["RAISE THE NOSE"]="Stay high and dodge the bar",
+    ["LOW PASS"]="Stay low",
+    ["DIVE LEFT"]="Go low and left",
+}
+local function flightGuide(name)
+    if directions[name] then return directions[name] end
+    if name:find("MINE") then return "Avoid the red mines" end
+    if name:find("ROTOR") or name:find("BLADE") or name:find("SPIN") then return "Dodge the spinning blades" end
+    return "Dodge the red bars"
+end
+local lanes={"Upper left","High center","Upper right","Left","Center","Right","Lower left","Low center","Lower right"}
 local function render()
     local film = personal("FerryFilm")==true
     setProperty(gui,"Enabled",not film)
@@ -1364,7 +2006,7 @@ local function render()
     local width,height = gui.AbsoluteSize.X,gui.AbsoluteSize.Y
     layoutHeader(width,height)
     local stage = personal("Stage") or 1
-    local count = math.max(1,read("StageCount") or 23)
+    local count = math.max(1,read("StageCount") or 25)
     local size,place = personal("RaceSize") or 1, personal("RacePlace") or 0
     local standing = size<=1 and "Solo" or string.format("#%s / %d",place>0 and tostring(place) or "–",size)
     if previous~=status then
@@ -1373,9 +2015,14 @@ local function render()
         if status=="Escaped" then animate(heading) animate(button) end
     end
     if not lobby then card.Visible=false end
+    if picker.Visible and (not lobby or waiting) then closeLevels() end
+    local modal=picker.Visible or card.Visible
+    local forge=personal("CourseId")==2
     if personal("Practice") then standing="TEST" end
     local result=lobby and status=="Escaped" and not dismissed and not waiting
     local title,guide,info
+    local inFlight=false
+    local guideColor=ivory
     setProperty(routeTrack,"Visible",running)
     setProperty(leave,"Visible",running)
     if running then
@@ -1386,28 +2033,65 @@ local function render()
         info=personal("StageName") or ""
         local progress=stage/count
         local flightStart=personal("FlightStart")
-        local flightRules=flights[stage]
+        local flightRules=(forge and flights.Forge or flights)[stage]
         if flightStart and flightRules then
-            guide=input.TouchEnabled and "Drag to steer • Lift to level" or "WASD / arrows or drag to steer"
+            inFlight=true
+            local touch=input.PreferredInput==Enum.PreferredInput.Touch
+            local resume=personal("FlightRelay")
+            guideColor=resume and Color3.fromHex("FF9391") or mint
+            local steer=touch and "Drag" or input.PreferredInput==Enum.PreferredInput.Gamepad and "Left stick" or "WASD or drag"
+            guide=steer..((resume or forge) and " • Avoid red obstacles" or " • Fly through the lit frame")
             if flightStart==0 then
                 progress=personal("FlightRelay") and flightRules.relay/flightRules.length or 0
-                info=personal("FlightRelay") and "Checkpoint • Press to retry" or personal("FlightRetry") and "Crash! Press to retry flight" or (flightRules.title.." • Press to launch")
+                local press=touch and "Tap" or input.PreferredInput==Enum.PreferredInput.Gamepad and "A" or "Space"
+                info=(resume and "Checkpoint" or flightRules.title).." • "..press..(personal("FlightRetry") and " to retry" or " to launch")
             else
                 local elapsed=now-flightStart+(personal("FlightRelay") and flightRules.relayTime or 0)
                 local distance=flightRules.distance(elapsed)
                 progress=distance/flightRules.length
-                local passed=0
-                for _,gate in flightRules.gates do
-                    if distance<=gate[1]+2.1 then break end
-                    passed+=1
-                end
-                info=string.format("GATES  %d/%d    •    SPEED  %.2fx",passed,#flightRules.gates,1+distance*math.log(2)/(32*flightRules.speed))
-                if distance>=flightRules.relay then
-                    local i=1
+                if forge then
                     local waves=flightRules.waves
-                    while waves[i] and distance>waves[i].d+6 do i+=1 end
-                    guide=waves[i] and waves[i].name or "EXIT PORTAL"
-                    info=string.format("HAZARDS  %d/%d    •    %.1fs",i-1,#waves,math.max(0,flightRules.duration-elapsed))
+                    local i=1
+                    while waves[i] and distance>waves[i].d+4 do i+=1 end
+                    local w=waves[i]
+                    if distance<flightRules.relay and w and w.d>flightRules.relay then
+                        guideColor,guide,info=amber,"Gold ring • Checkpoint","Next   /   "..lanes[w.lane]
+                    elseif w then
+                        guideColor=mint
+                        guide=lanes[w.lane].."   •   "..w.name
+                        local upcoming=waves[i+1]
+                        local title=flightRules.title
+                        if upcoming and upcoming.press and upcoming.d-distance<86 then
+                            title="Next press / "..lanes[upcoming.lane]
+                        end
+                        info=string.format("%s   •   %d/%d",title,i,#waves)
+                    else
+                        guide,info="Fly through the exit ring",flightRules.title
+                    end
+                else
+                    local passed=0
+                    for _,gate in flightRules.gates do
+                        if distance<=gate[1]+2.1 then break end
+                        passed+=1
+                    end
+                    local gate=flightRules.gates[passed+1]
+                    if gate then
+                        guideColor=mint
+                        guide=gate.drift and "Follow the moving frame" or "Fly through the lit frame"
+                        info=string.format("Gates  %d / %d",passed,#flightRules.gates)
+                    else
+                        guideColor=amber
+                        guide="Gold ring • Checkpoint"
+                        info="Avoid red obstacles ahead"
+                    end
+                    if distance>=flightRules.relay then
+                        local i=1
+                        local waves=flightRules.waves
+                        while waves[i] and distance>waves[i].d+6 do i+=1 end
+                        guideColor=waves[i] and Color3.fromHex("FF9391") or mint
+                        guide=waves[i] and flightGuide(waves[i].name) or "Fly through the exit ring"
+                        info=string.format("HAZARDS  %d/%d    •    %.1fs",i-1,#waves,math.max(0,flightRules.duration-elapsed))
+                    end
                 end
             end
         end
@@ -1419,37 +2103,63 @@ local function render()
         confirmUntil=0
         local launch=read("LaunchAt") or 0
         local seconds=math.max(0,math.ceil(launch-now))
-        local racers=read("QueueCount") or 0
+        local racers=read(forge and "Waiting2" or "Waiting1") or 0
         title="ESCAPE THE GIANT"
         guide="Beat the giant to the ferry"
         info=string.format("%d stages   •   Checkpoints   •   Unlimited retries",count)
         if waiting then
             title=seconds>0 and ("Race starts in "..seconds.."s") or "Getting ready…"
-            guide=string.format("%d queued   •   New race every 6s",racers)
+            guide=string.format("%s   •   %d queued",forge and "Solar Forge" or "Cyber Obby",racers)
+            if (personal("QueuePosition") or 0)>8 then title="In line  •  #"..personal("QueuePosition") end
             info="Move and jump to reach each checkpoint."
         elseif result then
             title=personal("Practice") and "TEST COMPLETE" or "GOOD JOB!   •   "..standing.."   •   +"..(personal("RoundXP") or 0).." XP"
             guide=string.format("%s   %s",personal("Medal") or "Escaped",stopwatch(personal("Time") or 0))
-            local best=personal("PersonalBest") or 0
+            local best=personal(forge and "PersonalBest2" or "PersonalBest") or 0
             info=personal("Practice") and "Practice only • No rewards or records" or best>0 and ("Personal best   "..stopwatch(best)) or "You made the ferry!"
+            if not personal("Practice") and personal("EarnedToken") then
+                info=forge and "+1 token  •  Both levels complete!" or "+1 token  •  Solar Forge unlocked!"
+            end
         elseif racers>0 then
             info=string.format("%d queued   •   Next race in %ds",racers,seconds)
         end
     end
+    -- Keep the compact phone sizing and the normal course overlay intact.
+    local violet=Color3.fromHex("190F30")
+    setProperty(heading,"BackgroundColor3",inFlight and violet or navy)
+    setProperty(heading,"BackgroundTransparency",inFlight and .12 or 0)
+    setProperty(heading,"TextColor3",inFlight and Color3.new(1,1,1) or mint)
+    setProperty(hint,"BackgroundColor3",inFlight and violet or navy)
+    setProperty(hint,"BackgroundTransparency",inFlight and .22 or 0)
+    setProperty(hint,"TextColor3",guideColor)
+    setProperty(details,"BackgroundColor3",inFlight and violet or navy)
+    setProperty(details,"BackgroundTransparency",inFlight and .22 or 0)
+    setProperty(routeTrack,"Parent",inFlight and heading or hint)
+    setProperty(routeTrack,"Size",UDim2.new(1,0,0,inFlight and compact and 2 or 4))
+    setProperty(routeTrack,"Position",UDim2.new(0,0,1,inFlight and -1 or 0))
+    setProperty(routeFill,"BackgroundColor3",inFlight and Color3.fromHex("38F4FF") or mint)
     setProperty(heading,"Text",title)
     setProperty(hint,"Text",guide)
-    setProperty(details,"Visible",info~="" and not retry.Visible)
+    local showInfo=(running or result or waiting) and not modal
+    setProperty(heading,"Visible",showInfo)
+    setProperty(hint,"Visible",showInfo)
+    setProperty(details,"Visible",showInfo and info~="" and not retry.Visible)
     setProperty(details,"Text",info)
-    setProperty(passport,"Visible",lobby and not card.Visible)
-    setProperty(button,"Visible",lobby and not card.Visible)
-    setProperty(returnButton,"Visible",result and not card.Visible)
+    setProperty(passport,"Visible",lobby and not modal)
+    setProperty(button,"Visible",lobby and not modal)
+    setProperty(returnButton,"Visible",result and not modal)
     if lobby then
-        setProperty(passport,"Text",string.format("Passport   /   Lv %d   •   %d XP",personal("RankLevel") or 1,personal("XP") or 0))
-        local y=math.max(166,math.floor(height*.65)-24)
+        local tokens=personal("LevelTokens") or 0
+        setProperty(passport,"Text","Passport   •   "..tokens..(tokens==1 and " token" or " tokens"))
+        local y=math.max(100,height-114)
+        setProperty(passport,"Position",UDim2.new(.5,0,0,y+54))
+        setProperty(passport,"Size",UDim2.fromOffset(189,42))
+        setProperty(button,"Size",UDim2.fromOffset(result and 145 or 189,49))
+        setProperty(button.UISizeConstraint,"MaxSize",Vector2.new(result and 145 or 189,49))
         setProperty(button,"Position",UDim2.new(.5,result and -71 or 0,0,y))
         setProperty(returnButton,"Position",UDim2.new(.5,76,0,y))
         setProperty(button,"BackgroundColor3",waiting and cyber or mint)
-        local label=waiting and "Leave queue" or result and "Play again" or "Play"
+        local label=waiting and "Leave queue" or result and "Levels" or "Choose level"
         setProperty(button,"Text",(input.TouchEnabled and "" or "[E]  ")..label)
     end
 end
@@ -1461,50 +2171,44 @@ runService.Heartbeat:Connect(function(dt)
     render()
 end)
 
--- Only animate nearby lobby scenery. Cache the fixtures and keep work off
--- the render loop. The portal and the menu share the same server queue.
-do
-    local lobby = workspace:WaitForChild("CyberLobby",20)
-    if lobby then
-        local lights = {}
-        local prompt
-        local function track(obj)
-            if obj.Name=="JoinRun" and obj:IsA("ProximityPrompt") then
-                prompt=obj
-            elseif obj:IsA("BasePart") and (obj.Name=="Depart" or obj.Name=="GateHalo") then
-                lights[obj]=obj.Position.Z
+-- Keep gate prompts off the level cards, including while a gate streams in.
+task.spawn(function()
+    local lobby=workspace:WaitForChild("CyberLobby")
+    local function gateLabels()
+        local count=personal("LevelTokens") or 0
+        for _,sign in lobby:GetChildren() do
+            local id=sign:GetAttribute("GateLevel")
+            if id then
+                local gui=sign:FindFirstChild("Lettering")
+                local label=gui and gui:FindFirstChild("Label")
+                if label then
+                    label.Text=id>count+1 and "02  •  LOCKED" or "LEVEL 0"..id
+                end
             end
         end
-        for _,obj in ipairs(lobby:GetDescendants()) do track(obj) end
-        lobby.DescendantAdded:Connect(track)
-        lobby.DescendantRemoving:Connect(function(obj)
-            lights[obj]=nil
-            if prompt==obj then prompt=nil end
-        end)
-        local nextTick=0
-        local reduced=false
-        pcall(function() reduced=guiService.ReducedMotionEnabled end)
-        runService.Heartbeat:Connect(function()
-            local t=os.clock()
-            if t<nextTick then return end
-            nextTick=t+.08
-            local here=personal("InLobby")
-            local queued=queued()
-            if prompt then prompt.Enabled=here==true and not queued and not card.Visible and not personal("FerryFilm") end
-            if not here then return end
-            for obj,z in pairs(lights) do
-                local wave=reduced and 0 or .5+.5*math.sin(4*t+z*.32)
-                obj.Transparency=wave*.36
-                obj.Color=queued and amber or mint
-            end
-        end)
     end
-end
-
+    player:GetAttributeChangedSignal("LevelTokens"):Connect(gateLabels)
+    gateLabels()
+    local prompts={}
+    local function refresh()
+        local enabled=personal("InLobby")==true and not queued() and not card.Visible and not picker.Visible and not personal("FerryFilm")
+        for p in prompts do p.Enabled=enabled end
+    end
+    local function track(p)
+        if p:IsA("ProximityPrompt") and p.Name=="Browse" then prompts[p]=true refresh() end
+        if p.Name=="Lettering" or p.Name=="Label" then task.defer(gateLabels) end
+    end
+    lobby.DescendantAdded:Connect(track)
+    lobby.DescendantRemoving:Connect(function(p) prompts[p]=nil end)
+    for _,p in lobby:GetDescendants() do track(p) end
+    for _,key in {"InLobby","Status","Queued","FerryFilm"} do player:GetAttributeChangedSignal(key):Connect(refresh) end
+    picker:GetPropertyChangedSignal("Visible"):Connect(refresh)
+    card:GetPropertyChangedSignal("Visible"):Connect(refresh)
+end)
 -- The standard jump button works for both touch and keyboard. Only send
 -- a second press near the wall, never a request containing a target position.
 input.JumpRequest:Connect(function()
-    if personal("Stage")~=9 or personal("Status")~="Running" then return end
+    if personal("CourseId")==2 or personal("Stage")~=9 or personal("Status")~="Running" then return end
     local c=player.Character
     local root=c and c:FindFirstChild("HumanoidRootPart")
     local h=c and c:FindFirstChildOfClass("Humanoid")
@@ -1622,6 +2326,20 @@ bands.Color=ColorSequence.new({
     ColorSequenceKeypoint.new(.57,C("C495E0")),
     ColorSequenceKeypoint.new(1,C("6952AA"))
 })
+local sunrise=bands.Color
+local burn=ColorSequence.new({
+    ColorSequenceKeypoint.new(0,C("130E24")),
+    ColorSequenceKeypoint.new(.29,C("301C38")),
+    ColorSequenceKeypoint.new(.42,C("9F4146")),
+    ColorSequenceKeypoint.new(.49,C("FFAC58")),
+    ColorSequenceKeypoint.new(.56,C("CD4B2D")),
+    ColorSequenceKeypoint.new(1,C("3A1D29"))
+})
+local forgeSky=table.clone(dusk)
+forgeSky.FogColor,forgeSky.FogEnd=C("E38053"),275
+forgeSky.Ambient,forgeSky.OutdoorAmbient=C("AA6F63"),C("F8C0A2")
+local nightMoon=gradient.Color
+local solar=ColorSequence.new(C("FFF5BD"),C("FF732F"))
 bands.Parent=cloud
 bg.Parent=layer
 run:BindToRenderStep("SunsetSky",Enum.RenderPriority.Camera.Value+3,function()
@@ -1650,8 +2368,10 @@ local function decorateGate(i)
     bezel:ClearAllChildren()
     if not layer.Parent then return end
     for _,p in map:GetChildren() do
-        if p.Name~="Launch" then continue end
-        local n=math.round((1-p.Position.Z)/96)
+        if p.Name~="Launch" or p:GetAttribute("CourseId")~=(player:GetAttribute("CourseId") or 1) then continue end
+        local n=p:GetAttribute("FlightStage") or math.round((1-p.Position.Z)/96)
+        local sign=p:FindFirstChild("FlightSign")
+        if sign then sign.Enabled=n>=i end
         p.LocalTransparencyModifier=n<i and 1 or .59
         if n<i or n>i+1 then continue end
         local center=CF(p.Position)
@@ -1661,12 +2381,12 @@ local function decorateGate(i)
             local length=math.sqrt((14.1*y)^2+(8.6*x)^2)*math.pi/16
             local at=center*CF(14.1*x,8.6*y,0)*A(0,0,math.atan2(8.6*x,-14.1*y))
             make(bezel,"Bezel",V(length+.16,1.8,1.98),at,k%4==0 and "626888" or "303A52")
-            make(bezel,"Flux",V(length*.89,.41,.13),at*CF(0,.41,1.02),"50FFF0",neon)
+            make(bezel,"Flux",V(length*.89,.41,.13),at*CF(0,.41,1.02),n==25 and "FFBD48" or "50FFF0",neon)
             if k%4==0 then
                 make(bezel,"Clamp",V(length*.72,.75,2.4),at*CF(0,-.52,0),"9493A4")
             end
         end
-        local shield=make(bezel,"Seal",V(.08,7.6,7.6),center*CF(0,0,.24)*A(0,math.pi/2,0),"104D65",Enum.Material.SmoothPlastic,Enum.PartType.Cylinder)
+        local shield=make(bezel,"Seal",V(.08,7.6,7.6),center*CF(0,0,.24)*A(0,math.pi/2,0),n==25 and "773858" or "104D65",Enum.Material.SmoothPlastic,Enum.PartType.Cylinder)
         shield.Transparency=.22
         local emblem=center*CF(0,0,.5)*A(0,0,-.59)
         local function badge(name,w,h,at,tint,shape)
@@ -1681,20 +2401,21 @@ local function decorateGate(i)
     end
 end
 local details={}
+local current,level
 local function trim(p,stage)
-    if details[p] or p.Size.X<3 or stage==6 then return end
+    if details[p] or p.Size.X<3 or (stage==6 and level~=2) then return end
     local w,h,l=p.Size.X,p.Size.Y,p.Size.Z
     local m=Instance.new("Model")
     m.Name="DeckTrim"
     m.WorldPivot=CF()
     local gold=stage~=4 and (p.Color.R>.9 and p.Color.B<.48)
     local light=gold and "FFB53C" or stage==4 and "BDB1FF" or "55F7E5"
-    make(m,"Tread",V(w-.34,.06,l-.34),CF(0,h/2+.033,0),gold and "BE7936" or "475571",plate)
-    make(m,"Skirt",V(w+.035,math.min(1,h*.7),l+.035),CF(0,h/2-.54,0),"26324C")
+    make(m,"Tread",V(w-.34,.06,l-.34),CF(0,h/2+.033,0),level==2 and (gold and "C67E42" or "633F4B") or gold and "BE7936" or "475571",plate)
+    make(m,"Skirt",V(w+.035,math.min(1,h*.7),l+.035),CF(0,h/2-.54,0),level==2 and "352438" or "26324C")
     for _,s in {-1,1} do
         make(m,"Rim",V(.22,.09,l),CF(s*(w/2-.11),h/2+.025,0),"8993AC")
         make(m,"Lamp",V(w*.31,.16,.08),CF(s*w*.287,h/2-.31,l*.5+.036),light,neon)
-        if stage~=7 and stage~=17 then
+        if stage~=7 and stage~=17 and (level~=2 or p.Color.G<.9) then
             local r=math.min(1,w/9,l/8)
             make(m,"Chevron",V(2.24*r,.035,.42*r),CF(s*.91*r,h/2+.085,0)*A(0,-s*.55,0),gold and "FFF1BE" or "C9D7EC",Enum.Material.SmoothPlastic)
         end
@@ -1707,10 +2428,45 @@ local function trim(p,stage)
 end
 -- Keep the trim local to the two closest sections. Warning and disappearing
 -- tiles always show their original state, including the first warning frame.
-local current
+-- A single local foundry set follows the checkpoint. No extra physics or emitters.
+local factory
+local function dressForge(stage)
+    if not layer.Parent or level~=2 then
+        if factory then factory.Parent=nil end
+        return
+    end
+    if not factory then
+        factory=Instance.new("Model")
+        factory.Name="Steelworks"
+        factory.WorldPivot=CF()
+        make(factory,"Molten river",V(165,2,576),CF(0,-19,-144),"CA401E",Enum.Material.SmoothPlastic)
+        for _,side in {-1,1} do
+            make(factory,"Bank",V(30,8,576),CF(side*48,-17,-144),"351F2B")
+            make(factory,"Stream",V(4,.25,576),CF(side*25,-17.9,-144),"FF7C26",neon)
+            make(factory,"Conduit",V(576,4,4),CF(side*32,-9,-144)*A(0,math.pi/2,0),"6D4541",metal,Enum.PartType.Cylinder)
+            for i=-1,3 do
+                local base=CF(side*33,0,-96*i-42)
+                make(factory,"Pier",V(6,43,7),base*CF(0,5,0),"412938")
+                make(factory,"Brace",V(3,19,4),base*CF(-side*6,20,0)*A(0,0,side*.73),"643E40")
+                make(factory,"Heat vent",V(.26,13,2),base*CF(-side*3,5,0),"FF9343",neon)
+                make(factory,"Outlet",V(10,4,6),base*CF(-side*6,-5,0),"5E3E40")
+                make(factory,"Pour",V(3,13,3.8),base*CF(-side*10,-11.6,0),"FF862D",neon)
+                make(factory,"Hot core",V(1.2,13,3.9),base*CF(-side*10,-11.6,0),"FFC85B",neon)
+            end
+        end
+        for i=-1,3 do
+            local top=CF(0,26,-96*i-42)
+            make(factory,"Gantry",V(72,3.8,5),top,"45303A")
+            make(factory,"Heat strip",V(43,.24,1.3),top*CF(0,-1.94,0),"FFB850",neon)
+        end
+    end
+    factory:PivotTo(CF(0,0,-(player:GetAttribute("CourseDepth") or 3264)-96*(stage-1)))
+    factory.Parent=layer
+end
 local function refreshDecks()
     local stage=player:GetAttribute("Stage") or 1
     current=stage
+    dressForge(stage)
     decorateGate(stage)
     for p,item in details do
         if not layer.Parent or item.stage<stage or item.stage>stage+1 then
@@ -1720,7 +2476,8 @@ local function refreshDecks()
     end
     if not layer.Parent then return end
     for i=stage,stage+1 do
-        local group=course:FindFirstChild(string.format("Stage%02d",i))
+        local selected=level==2 and map:FindFirstChild("ForgeCourse") or course
+        local group=selected:FindFirstChild(string.format("Stage%02d",i))
         if group then
             for _,p in group:GetChildren() do
                 if p.Name=="Deck" or p.Name=="SkyTrain" or p.Name=="SpireDeck" then trim(p,i) end
@@ -1744,11 +2501,21 @@ run.PreRender:Connect(function()
     end
 end)
 local function look()
+    halo.Enabled=not player:GetAttribute("InLobby")
     local active=player:GetAttribute("FlightStart")==nil and (player:GetAttribute("Status")=="Running" or player:GetAttribute("Status")=="Respawning")
+    local id=player:GetAttribute("CourseId") or 1
+    local switched=level~=id
+    if switched then
+        level,current=id,nil
+        for p,item in details do item.model:Destroy() details[p]=nil end
+    end
     if active==grade.Enabled and current==player:GetAttribute("Stage") then return end
-    if active~=grade.Enabled then
+    if active~=grade.Enabled or switched then
         grade.Enabled=active
-        for k,v in (active and dusk or original) do lighting[k]=v end
+        local forge=active and level==2
+        bands.Color=forge and burn or sunrise
+        gradient.Color=forge and solar or nightMoon
+        for k,v in (active and (forge and forgeSky or dusk) or original) do lighting[k]=v end
         for _,ring in halo:GetChildren() do
             if ring.ZIndex==1 then ring.BackgroundColor3=C(active and "FF9A58" or "BE52FF") end
             if ring.ZIndex==2 then ring.BackgroundColor3=C(active and "FFBB62" or "EBAAFF") end
@@ -1757,8 +2524,27 @@ local function look()
     end
     refreshDecks()
 end
-for _,name in {"Stage","Status","FlightStart"} do player:GetAttributeChangedSignal(name):Connect(look) end
-course.DescendantAdded:Connect(function(p)
+player:GetAttributeChangedSignal("CourseDepth"):Connect(function() if level==2 and current then dressForge(current) end end)
+for _,name in {"Stage","Status","FlightStart","CourseId","InLobby"} do player:GetAttributeChangedSignal(name):Connect(look) end
+-- Parts may arrive after the stage changes, or leave when the player flies.
+-- Rebuild the bezel only for a streamed portal, never for individual rim parts.
+local pendingGate=false
+local function scheduleGate(p)
+    if pendingGate or (p.Name~="Launch" and p.Name~="FlightSign") then return end
+    pendingGate=true
+    task.defer(function()
+        pendingGate=false
+        if current and layer.Parent then decorateGate(current) end
+    end)
+end
+map.DescendantRemoving:Connect(function(p)
+    local item=details[p]
+    if item then item.model:Destroy() details[p]=nil end
+    scheduleGate(p)
+end)
+map.DescendantAdded:Connect(function(p)
+    scheduleGate(p)
+    if not p.Parent or not p.Parent.Parent or p.Parent.Parent.Name~=(level==2 and "ForgeCourse" or "SkylineCourse") then return end
     if layer.Parent and (p.Name=="Deck" or p.Name=="SkyTrain" or p.Name=="SpireDeck") then
         local index=tonumber(p.Parent.Name:match("^Stage(%d+)$"))
         if current and index and (index==current or index==current+1) then trim(p,index) end
@@ -1797,6 +2583,9 @@ local scene,ship,fire,f,previous,camType,camCF,camFocus
 local active,frames,portals,engines={},{},{},{}
 local pointer,origin,drag,stick=nil,nil,Vector2.zero,Vector2.zero
 local oldFov,entered,hitAt,roll,pitch,followX,followY,lastPacket
+-- Select once per tunnel. Keep the same flight path and hazard visibility on touch devices.
+local mobile=false
+local ribSpan
 local reduced=false
 pcall(function() reduced=game:GetService("GuiService").ReducedMotionEnabled end)
 local cyan,white,pink,ink="55F7FF","FFF4EE","FF438C","201938"
@@ -1815,148 +2604,272 @@ local function part(parent,name,size,pose,color,lit,shape)
 end
 local ribs={}
 local obstacles={}
-local function drawWave(w)
-    local folder=Instance.new("Folder")
-    folder.Name=w.name
-    local actors={}
-    for _,p in w.parts do
-        local m=Instance.new("Model")
-        m.WorldPivot=CF()
-        m.Name=p.radius and "Mine" or p.angle and "Rotor" or "Barrier"
-        local function mesh(name,size,cf,color,lit,shape)
-            return part(m,name,size,cf,color,lit,shape)
-        end
-        local w0,h=p.w,p.h
-        if p.radius then
-            local r=p.radius
-            mesh("Core",V(2*r,2*r,2*r),CF(),"541755",false,ball)
-            for i=0,5 do
-                local tilt=A(0,0,i*math.pi/3)
-                mesh("Plasma",V(.95*r,.9,.95),tilt*CF(0,.88*r,0),"FF5739",true)
-                mesh("Spine",V(.86,r,.86),tilt*CF(0,.77*r,r*.46)*A(-.23,0,0),pink,true)
-            end
-            mesh("Lens",V(r,r,.6),CF(0,0,r*.94),"FFAC30",true,ball)
-            mesh("Eye",V(.52*r,.52*r,.58),CF(0,0,r),"FFF2BA",true,ball)
-        elseif p.angle then
-            mesh("Arm",V(w0,h,1.7),CF(),"FF355F",true)
-            mesh("Filament",V(w0,.36,.25),CF(0,0,.92),white,true)
-            mesh("Hub",V(3.2,3.2,2.4),CF(),ink,false,ball)
-            mesh("Bearing",V(1.7,1.7,.55),CF(0,0,1.1),"FFB335",true,ball)
-        else
-            mesh("Plate",V(w0,h,2.6),CF(),"422251")
-            for _,s in {-1,1} do
-                mesh("Hot edge",V(.36,h,2.8),CF(s*(w0/2-.18),0,0),pink,true)
-                mesh("Hot edge",V(w0,.36,2.8),CF(0,s*(h/2-.18),0),pink,true)
-                local vertical=h>w0
-                local length=math.min(4,math.max(w0,h)*.23)
-                for j=-1,1 do
-                    local cf=A(0,0,vertical and 0 or math.pi/2)*CF(0,j*length*1.35,1.36)
-                    mesh("Stripe",V(math.min(w0,h)*.59,.48,.12),cf*A(0,0,s*.56)*CF(s*math.min(w0,h)*.22,0,0),"FF853C",true)
-                end
-            end
-        end
-        m.Parent=folder
-        table.insert(actors,{model=m,p=p})
-    end
-    folder.Parent=scene
-    return {folder=folder,actors=actors}
+local mint,preview="36FFD0","337B91"
+local danger="FF3849"
+local guiService=game:GetService("GuiService")
+local previousControls
+local function model(name)
+    local m=Instance.new("Model")
+    m.Name=name
+    m.WorldPivot=CF()
+    return m
 end
-local function renderWaves(distance)
-    local elapsed=F.timeAt(distance)
-    for i,w in F.waves do
-        local ahead=w.d-distance
-        local obj=obstacles[i]
-        if ahead>154 or ahead< -2.6 then
-            if obj then obj.folder:Destroy() obstacles[i]=nil end
+
+-- A gate is four solid panels with an illuminated inside edge. Keep the
+-- aperture at the server's exact location and leave the opening unobstructed.
+local function gateSlot()
+    local m=model("Gate")
+    local slot={model=m,panels={},edges={}}
+    for j=1,4 do
+        slot.panels[j]=part(m,"Wall",Vector3.one,CF(),j<=2 and "33234D" or "291D44")
+        slot.edges[j]=part(m,"Frame",Vector3.one,CF(),preview,true)
+    end
+    return slot
+end
+local function fitGate(slot,g,i)
+    local d,y,r,x=table.unpack(g)
+    slot.model.Parent=nil
+    slot.model.Name="Lock"..i
+    slot.gate=g
+    slot.active=nil
+    local center=base*CF(x,y,-d)
+    slot.model:PivotTo(center)
+    for j=1,4 do
+        local side=j%2==1 and -1 or 1
+        local wall,edge=slot.panels[j],slot.edges[j]
+        if j<=2 then
+            local w=18-r-side*x+math.abs(g.drift or 0)
+            wall.Size=V(w,30,1.3)
+            wall.CFrame=center*CF(side*(r+w*.5),15-y,0)
+            edge.Size=V(.51,2*r+1,.18)
+            edge.CFrame=center*CF(side*(r+.255),0,.72)
         else
-            if not obj then obj=drawWave(w) obstacles[i]=obj end
-            for _,actor in obj.actors do
-                local p=actor.p
-                if not actor.placed or p.axis or p.angle or p.radius then
-                    local x,y,a=F.pose(p,elapsed-w.time)
-                    if p.radius then a=elapsed*1.45 end
-                    actor.model:PivotTo(base*CF(x,y,-w.d)*A(0,0,a))
-                    actor.placed=true
+            local h=15-r-side*(y-15)
+            wall.Size=V(2*r,h,1.3)
+            wall.CFrame=center*CF(0,side*(r+h*.5),0)
+            edge.Size=V(2*r,.51,.18)
+            edge.CFrame=center*CF(0,side*(r+.255),.72)
+        end
+    end
+    slot.model.Parent=scene
+end
+local gateCount=3
+local function renderGates(distance,elapsed)
+    -- Gates are 33 studs apart. Jump directly to the right window on retry.
+    if F.forge then return end
+    local first=math.max(1,math.ceil((distance-2.2-F.gates[1][1])/33)+1)
+    local last=math.min(first+gateCount-1,#F.gates)
+    for index=first,last do
+        local g=F.gates[index]
+        local slot=frames[(index-1)%gateCount+1]
+        if slot.gate~=g then fitGate(slot,g,index) end
+        local active=index==first
+        if slot.active~=active then
+            slot.active=active
+            local color=Color3.fromHex(active and mint or preview)
+            for _,edge in slot.edges do edge.Color=color end
+        end
+        if g.drift then
+            slot.model:PivotTo(base*CF(g[4]+F.shift(g,elapsed),g[2],-g[1]))
+        end
+    end
+    for _,slot in frames do
+        if slot.gate and distance>slot.gate[1]+2.2 then
+            slot.model.Parent=nil
+            slot.gate=nil
+        end
+    end
+end
+
+-- Recycle the same few obstacle models for the whole run. The bright rim
+-- marks the collision silhouette. Crosses stay legible without color cues.
+local pools={Barrier={},Mine={},Rotor={}}
+local function acquire(p)
+    local kind=p.radius and "Mine" or p.angle and p.h<6 and "Rotor" or "Barrier"
+    local a=table.remove(pools[kind])
+    if not a then
+        local m=model(kind)
+        a={model=m,kind=kind}
+        a.rim=part(m,"Danger",Vector3.one,CF(),danger,true,p.radius and ball or nil)
+        a.face=part(m,"Face",Vector3.one,CF(),"701C3E",false,p.radius and ball or nil)
+        if kind=="Rotor" then
+            a.line=part(m,"Blade",Vector3.one,CF(),white,true)
+        else
+            a.cross={}
+            for j=1,2 do a.cross[j]=part(m,"X",Vector3.one,CF(),"FFF1D8",true) end
+        end
+    end
+    local at=a.model:GetPivot()
+    local w,h=p.w,p.h
+    local depth=p.depth or (p.angle and 1.7 or 2.6)
+    a.rim.Size=V(w,h,p.radius and w or depth)
+    a.rim.CFrame=at
+    local front
+    if p.radius then
+        a.face.Size=V(w*.76,h*.76,w*.56)
+        a.face.CFrame=at*CF(0,0,p.radius*.56)
+        front=p.radius+.08
+    else
+        local inset=kind=="Rotor" and .36 or p.axis=="press" and 1.55 or .86
+        a.face.Size=V(w-inset,h-inset,.12)
+        a.face.CFrame=at*CF(0,0,depth*.5+.04)
+        front=depth*.5+.15
+    end
+    if a.line then
+        a.line.Size=V(w-.2,.24,.08)
+        a.line.CFrame=at*CF(0,0,front)
+    else
+        local length=math.min(4.2,math.min(w,h)*.79)
+        -- Keep the X upright and near the leading edge of each diagonal plate.
+        local marker=p.axis=="corner" and 3-h*.5 or 0
+        local rotation=p.axis=="corner" and -p.angle or 0
+        for j,cross in a.cross do
+            cross.Size=V(length,.18*length,.1)
+            cross.CFrame=at*CF(0,marker,front)*A(0,0,rotation+(j==1 and .7854 or -.7854))
+        end
+    end
+    a.p=p
+    return a
+end
+local function release(actors)
+    for _,actor in actors do
+        actor.model.Parent=nil
+        table.insert(pools[actor.kind],actor)
+    end
+end
+local firstWave=1
+-- Dim preview hazards so overlapping obstacles read as separate layers.
+-- These colors change once per wave, never once per render frame.
+local rimColors={Color3.fromHex(danger),Color3.fromHex("B63656"),Color3.fromHex("7D3652")}
+local faceColors={Color3.fromHex("701C3E"),Color3.fromHex("431D38"),Color3.fromHex("301D36")}
+local signColors={Color3.fromHex("FFF1D8"),Color3.fromHex("CD7884"),Color3.fromHex("92546A")}
+local function renderWaves(distance,elapsed)
+    local waves=F.waves
+    if firstWave>1 and distance<=waves[firstWave-1].d+7 then firstWave=1 end
+    while waves[firstWave] and distance>waves[firstWave].d+7 do firstWave+=1 end
+    local last=math.min(#waves,firstWave+2)
+    for i,actors in obstacles do
+        if i<firstWave or i>last or waves[i].d-distance>128 then
+            release(actors)
+            obstacles[i]=nil
+        end
+    end
+    for i=firstWave,last do
+        local w=waves[i]
+        if w.d-distance>128 then break end
+        local actors=obstacles[i]
+        if not actors then
+            actors={}
+            for _,p in w.parts do table.insert(actors,acquire(p)) end
+            obstacles[i]=actors
+        end
+        for _,actor in actors do
+            local p=actor.p
+            local layer=i-firstWave+1
+            if actor.layer~=layer then
+                actor.layer=layer
+                actor.rim.Color=rimColors[layer]
+                actor.face.Color=faceColors[layer]
+                if actor.line then actor.line.Color=signColors[layer]
+                else
+                    for _,bar in actor.cross do bar.Color=signColors[layer] end
                 end
+            end
+            if not actor.model.Parent or p.axis or p.angle then
+                local x,y,a=F.pose(p,elapsed-w.time)
+                actor.model:PivotTo(base*CF(x,y,-w.d)*A(0,0,a))
+                if not actor.model.Parent then actor.model.Parent=scene end
             end
         end
     end
+end
+local function slab(parent,x,y,d,w,h,l,color,lit)
+    return part(parent,"Panel",V(w,h,l),base*CF(x,y,-d),color,lit)
 end
 local function build()
+    mobile=input.TouchEnabled and (input.PreferredInput==Enum.PreferredInput.Touch or not input.MouseEnabled)
     scene=Instance.new("Folder")
     scene.Name="RiftTunnel"
-    local function slab(parent,x,y,d,w,h,l,color,lit)
-        return part(parent,"Panel",V(w,h,l),base*CF(x,y,-d),color,lit)
+    firstWave=1
+    if not F.forge then for i=1,gateCount do frames[i]=gateSlot() end end
+    if input.TouchEnabled then
+        previousControls=guiService.TouchControlsEnabled
+        guiService.TouchControlsEnabled=false
     end
+    local forge=F.forge
+    local stripe=forge and F.accent or "7042BE"
     for segment=1,2 do
-    local length=(F.length+100)/2
-    local mid=(segment-.5)*length-50
-    for _,s in {-1,1} do
-        slab(scene,0,15+s*15.5,mid,38,1,length,"22173D")
-        slab(scene,s*18.5,15,mid,1,30,length,"312148")
-        for j=-1,1 do
-            slab(scene,j*13,15+s*14.96,mid,.13,.1,length,"8C4DEF",true)
-            slab(scene,s*17.96,15+j*11,mid,.1,.14,length,"783ACC",true)
+        local length=(F.length+100)/2
+        local mid=(segment-.5)*length-50
+        for _,s in {-1,1} do
+            slab(scene,0,15+s*15.5,mid,38,1,length,forge and "191A25" or "18142D")
+            slab(scene,s*18.5,15,mid,1,30,length,forge and "352530" or "201B38")
+            -- On phones the bevels span each half rather than moving with every rib.
+            if mobile and not forge then
+                for _,height in {0,30} do
+                    part(scene,"Corner",V(4,4,length),base*CF(s*18,height,-mid)*A(0,0,.785),ink)
+                end
+            end
+            for j=-1,1 do
+                slab(scene,j*13,15+s*14.96,mid,.13,.1,length,stripe,true)
+                slab(scene,s*17.96,15+j*11,mid,.1,.14,length,forge and "BA6734" or "673DA0",true)
+            end
         end
     end
-    end
     local rng=Random.new(118)
-    -- Reuse the same 22 tunnel sections throughout the kilometer-long course.
-    for i=0,21 do
-        local d=i*10-20
+    local count=mobile and 9 or 14
+    local spacing=forge and 17 or mobile and 16 or 13
+    ribSpan=count*spacing
+    for i=0,count-1 do
+        local d=i*spacing-20
         local rib=Instance.new("Model")
         rib.Name="Rib"
         rib.WorldPivot=base*CF(0,0,-d)
         rib.Parent=scene
         ribs[i+1]={model=rib,home=d,d=d}
         for _,s in {-1,1} do
-            slab(rib,s*17.94,15,d,.12,29,.54,"624697")
-            slab(rib,0,15+s*14.92,d,36,.12,.55,"543578")
-            slab(rib,s*17.85,15,d,.14,.42,5,i%3==0 and cyan or F.accent,true)
-            part(rib,"Corner",V(4,4,9),base*CF(s*18,30,-d)*A(0,0,.785),ink)
-            part(rib,"Corner",V(4,4,9),base*CF(-s*18,0,-d)*A(0,0,.785),ink)
+            if forge then
+                -- Chamfered copper hoops. The tunnel recycles a fixed number of ribs.
+                local c=i%3==0 and stripe or "754739"
+                slab(rib,0,15+s*14.8,d,28,.44,1.3,c)
+                slab(rib,s*17.82,15,d,.42,22,1.3,c)
+                for _,v in {-1,1} do
+                    local corner=base*CF(s*16,15+v*13,-d)*A(0,0,-s*v*.7854)
+                    part(rib,"Brace",V(6,.55,1.3),corner,c)
+                    if i%2==0 then
+                        part(rib,"Filament",V(4,.26,1.4),corner*CF(0,-v*.22,.1),stripe,true)
+                    end
+                end
+                slab(rib,s*17.55,15,d,.12,.32,6,stripe,true)
+                continue
+            end
+            if not mobile then slab(rib,s*17.94,15,d,.12,29,.54,"473675") end
+            slab(rib,0,15+s*14.92,d,36,.12,.4,"453563")
+            slab(rib,s*17.85,15,d,.14,.35,4.6,i%3==0 and "A78BFF" or "7652BB",true)
+            if mobile then continue end
+            part(rib,"Corner",V(4,4,12),base*CF(s*18,30,-d)*A(0,0,.785),ink)
+            part(rib,"Corner",V(4,4,12),base*CF(-s*18,0,-d)*A(0,0,.785),ink)
             local a=rng:NextNumber(2,28)
             slab(rib,s*16.8,a,d,.09,.09,2,"E0A7FF",true)
         end
-    end
-    for i,g in F.gates do
-        local folder=Instance.new("Folder")
-        folder.Name="Lock"..i
-        if g[1]<180 then folder.Parent=scene end
-        local d,y,r,x=table.unpack(g)
-        local strips={}
-        for _,s in {-1,1} do
-            local w=18-r-s*x
-            local h=15-r-s*(y-15)
-            slab(folder,x+s*(r+w*.5),15,d,w,30,1.3,ink)
-            slab(folder,x,y+s*(r+h*.5),d,r*2,h,1.3,"39244F")
-            slab(folder,x+s*(r+.3),15,d,.6,30,1.4,pink,true)
-            slab(folder,x,y+s*(r+.3),d,2*r,.6,1.4,pink,true)
-            for _,k in {-1,1} do
-                slab(folder,x+s*(r+w*.5),y+k*2,d-.7,w,.26,.1,"A150C3",true)
-            end
-            table.insert(strips,slab(folder,x+s*r,y,d-.86,.26,2*r,.22,cyan,true))
-            table.insert(strips,slab(folder,x,y+s*r,d-.86,2*r,.26,.22,cyan,true))
-        end
-        local mark=part(folder,"Aim",V(.65,.65,.16),base*CF(x,y,-d)*A(0,0,.785),white,true)
-        frames[i]={folder=folder,strips=strips,mark=mark,d=d}
     end
     for _,d in {0,F.relay,F.length} do
         local ring=Instance.new("Model")
         ring.Name="Vortex"
         ring.WorldPivot=CF()
-        for i=0,31 do
-            local a=i*math.pi/16
-            local tint=d==0 and F.accent or d==F.relay and "FFB12D" or cyan
-            part(ring,"Arc",V(2.95,.68,1),A(0,0,a)*CF(0,14.4,0),i%4==0 and white or tint,true)
-            if i%2==0 then
+        local segments=mobile and 12 or 24
+        for i=0,segments-1 do
+            local a=i*2*math.pi/segments
+            local tint=d==0 and (forge and stripe or "966AFF") or d==F.relay and "FFB62E" or mint
+            part(ring,"Arc",V(mobile and 7.79 or 3.84,.56,1),A(0,0,a)*CF(0,14.4,0),i%4==0 and white or tint,true)
+            if not mobile and i%2==0 then
                 part(ring,"Blade",V(2.4,.36,1.6),A(0,0,a)*CF(0,12.9,-.35)*A(.25,0,.3),tint,true)
             end
         end
-        ring.Parent=scene
+        ring:PivotTo(base*CF(0,15,-d))
         table.insert(portals,{model=ring,d=d})
     end
-    slab(scene,0,15,F.length+2,38,32,.2,"59EAE8",true)
+    slab(scene,0,15,F.length+2,38,32,.2,"114457")
     ship=Instance.new("Model")
     ship.Name="Comet"
     ship.WorldPivot=CF()
@@ -2002,9 +2915,10 @@ local keys={W=Vector2.yAxis,Up=Vector2.yAxis,S=-Vector2.yAxis,Down=-Vector2.yAxi
     A=-Vector2.xAxis,Left=-Vector2.xAxis,D=Vector2.xAxis,Right=Vector2.xAxis}
 input.InputBegan:Connect(function(k,used)
     if not f or input:GetFocusedTextBox() then return end
-    if Run:IsStudio() and (k.UserInputType==Enum.UserInputType.Touch or k.UserInputType==Enum.UserInputType.MouseButton1) then
+    if k.UserInputType==Enum.UserInputType.Touch or k.UserInputType==Enum.UserInputType.MouseButton1 then
+        if used then return end
         for _,item in player.PlayerGui:GetGuiObjectsAtPosition(k.Position.X,k.Position.Y) do
-            if item:FindFirstAncestor("StagePicker") then return end
+            if item:IsA("GuiButton") or item:FindFirstAncestor("StagePicker") then return end
         end
     end
     local name=k.KeyCode.Name
@@ -2031,7 +2945,7 @@ input.InputChanged:Connect(function(k)
 end)
 input.InputEnded:Connect(function(k)
     active[k.KeyCode.Name]=nil
-    if k==pointer or k.UserInputType==Enum.UserInputType.MouseButton1 then pointer=nil drag=Vector2.zero end
+    if k==pointer or (pointer and pointer.UserInputType==Enum.UserInputType.MouseButton1 and k.UserInputType==Enum.UserInputType.MouseButton1) then pointer=nil drag=Vector2.zero end
     if k.KeyCode==Enum.KeyCode.Thumbstick1 then stick=Vector2.zero end
 end)
 local function resetInput()
@@ -2172,14 +3086,23 @@ do
 end
 local function refresh()
     local start=player:GetAttribute("FlightStart")
-    local nextRules=start and flights[player:GetAttribute("Stage")]
+    local nextRules=start and (player:GetAttribute("CourseId")==2 and flights.Forge or flights)[player:GetAttribute("Stage")]
     local c=workspace.CurrentCamera
     if scene and F~=nextRules then
         if not start and f.x>F.length-6 then flash(cyan) end
         f=nil
         entered=nil
         resetInput()
-        for _,frame in frames do frame.folder:Destroy() end
+        for _,portal in portals do portal.model:Destroy() end
+        if previousControls~=nil then
+            guiService.TouchControlsEnabled=previousControls
+            previousControls=nil
+        end
+        for _,slot in frames do slot.model:Destroy() end
+        for _,pool in pools do
+            for _,actor in pool do actor.model:Destroy() end
+            table.clear(pool)
+        end
         scene:Destroy()
         scene=nil
         table.clear(obstacles) table.clear(ribs) table.clear(portals) table.clear(frames) table.clear(engines)
@@ -2194,7 +3117,6 @@ local function refresh()
             flash("AF66FF")
         elseif start==0 then
             -- Impact already played at the crash position.
-            for _,frame in frames do frame.folder.Parent=frame.d<180 and scene or nil end
             for _,v in ship:GetDescendants() do if v:IsA("Trail") then v:Clear() end end
         end
         if start==0 or not entered then
@@ -2209,9 +3131,7 @@ end
 thrust.OnClientEvent:Connect(function(start,x,y,v,z,u)
     if not f or f.impact or start~=f.start or x<=previous then return end
     previous=x
-    local server={offset=f.offset,x=x,y=y,v=v,z=z,u=u,input=f.input,start=start}
-    F.advance(server,workspace:GetServerTimeNow())
-    for _,k in {"y","z","v","u"} do f[k]+=(server[k]-f[k])*.46 end
+    F.snapshot(f,x,y,v,z,u)
 end)
 Run:BindToRenderStep("RocketView",Enum.RenderPriority.Camera.Value+2,function(dt)
     if not f or f.impact then return end
@@ -2225,14 +3145,16 @@ Run:BindToRenderStep("RocketView",Enum.RenderPriority.Camera.Value+2,function(dt
             f.sent,lastPacket=steer,now
             thrust:FireServer(f.start,steer)
         end
-        F.advance(f,now)
+        F.predict(f,now,dt)
     end
     local c=workspace.CurrentCamera
     local t=os.clock()-entered
     local blend=1-math.exp(-dt*8)
     local launchMix=f.start==0 and 0 or ease((now-f.start+.55)/.88)
     local boost=math.min(1,f.x/F.relay)
-    renderWaves(f.x)
+    local elapsed=F.timeAt(f.x)
+    renderGates(f.x,elapsed)
+    renderWaves(f.x,elapsed)
     local outro=ease((f.x-F.length+17)/17)
     local orbit=reduced and 0 or (1-launchMix)*(1-ease(t/1.35)*.8)
     local bob=reduced and 0 or math.sin(t*3)*.22*(1-launchMix)
@@ -2242,31 +3164,27 @@ Run:BindToRenderStep("RocketView",Enum.RenderPriority.Camera.Value+2,function(dt
     followY+=(f.y-followY)*blend
     local pose=base*CF(f.z,f.y+bob,-f.x)*A(pitch,-f.u*.017,roll)
     ship:PivotTo(pose)
-    for _,plume in engines do
-        plume.Size=V(.51,.51,1.35+launchMix*1.6+boost*1.35+.26*math.sin(37*t)+outro*2)
+    if not mobile then
+        local size=V(.51,.51,1.35+launchMix*1.6+boost*1.35+.26*math.sin(37*t)+outro*2)
+        for _,plume in engines do plume.Size=size end
     end
     for _,rib in ribs do
-        local d=rib.home+220*math.max(0,math.ceil((f.x-35-rib.home)/220))
+        local d=rib.home+ribSpan*math.max(0,math.ceil((f.x-39-rib.home)/ribSpan))
         if d~=rib.d then
             rib.d=d
             rib.model:PivotTo(base*CF(0,0,-d))
         end
     end
     for _,portal in portals do
-        local angle=reduced and 0 or (portal.d==0 and 1 or -1)*t*.83
-        portal.model:PivotTo(base*CF(0,15,-portal.d)*A(0,0,angle))
-    end
-    for _,frame in frames do
-        if f.x>frame.d+2.2 or frame.d-f.x>180 then
-            if frame.folder.Parent then frame.folder.Parent=nil end
-        else
-            if not frame.folder.Parent then frame.folder.Parent=scene end
-            local nearest=frame.d-f.x<42
-            if frame.near~=nearest then
-                frame.near=nearest
-                for _,v in frame.strips do v.Color=Color3.fromHex(nearest and cyan or "9B65E9") end
+        local ahead=portal.d-f.x
+        if ahead>=-18 and ahead<=120 then
+            if not portal.model.Parent then portal.model.Parent=scene end
+            if not mobile and not reduced then
+                local angle=(portal.d==0 and 1 or -1)*t*.83
+                portal.model:PivotTo(base*CF(0,15,-portal.d)*A(0,0,angle))
             end
-            frame.mark.Transparency=math.clamp(1-(frame.d-f.x)/14,0,1)
+        elseif portal.model.Parent then
+            portal.model.Parent=nil
         end
     end
     local aspect=c.ViewportSize.X/math.max(1,c.ViewportSize.Y)
@@ -2279,10 +3197,55 @@ Run:BindToRenderStep("RocketView",Enum.RenderPriority.Camera.Value+2,function(dt
     c.CFrame=CFrame.lookAt(origin3+eye,origin3+aim)*A(0,0,reduced and 0 or roll*.085)
     c.Focus=CF(origin3+aim)
 end)
-for _,key in {"Stage","FlightStart","FlightRelay"} do
+for _,key in {"Stage","FlightStart","FlightRelay","CourseId"} do
     player:GetAttributeChangedSignal(key):Connect(refresh)
 end
 refresh()
+
+
+-- The server places the avatar facing down the course. Roblox's follow camera
+-- keeps its old yaw, so reset that yaw once, after the teleport has replicated.
+local function faceCourse(retry)
+    local serial=player:GetAttribute("RetrySerial")
+    local race=player:GetAttribute("RaceId")
+    local deadline=os.clock()+3
+    repeat
+        Run.PreRender:Wait()
+        if player:GetAttribute("RetrySerial")~=serial or player:GetAttribute("RaceId")~=race
+            or player:GetAttribute("FlightStart")~=nil then return end
+        local stage=player:GetAttribute(retry and "RetryStage" or "Stage")
+        local character=player.Character
+        local root=character and character:FindFirstChild("HumanoidRootPart")
+        local humanoid=character and character:FindFirstChildOfClass("Humanoid")
+        local camera=workspace.CurrentCamera
+        local map=workspace:FindFirstChild("BellwaterFork")
+        local deck=map and stage and map:FindFirstChild((player:GetAttribute("CourseId")==2 and "ForgeCheckpoint" or "Checkpoint")..stage)
+        if player:GetAttribute("Status")=="Running" and player:GetAttribute("Stage")==stage
+            and deck and root and not root.Anchored and humanoid and humanoid.Health>0
+            and camera and camera.CameraSubject==humanoid and camera.CameraType==Enum.CameraType.Custom then
+            local localPos=deck.CFrame:PointToObjectSpace(root.Position)
+            if math.abs(localPos.Z)<=deck.Size.Z*.5 and math.abs(localPos.X)<=deck.Size.X*.5
+                and localPos.Y>0 and localPos.Y<12 then
+                local zoom=(camera.CFrame.Position-camera.Focus.Position).Magnitude
+                local firstPerson=zoom<1 or player.CameraMode==Enum.CameraMode.LockFirstPerson
+                local direction=(deck.CFrame.LookVector-V(0,firstPerson and 0 or .34,0)).Unit
+                local target=root.Position+V(0,1.5,0)
+                -- Touch Follow can restore its cached yaw on the next frame.
+                -- Give it a frame to release the old heading before resuming.
+                camera.CameraType=Enum.CameraType.Scriptable
+                camera.CFrame=CFrame.lookAt(target-direction*math.max(.5,zoom),target)
+                camera.Focus=CF(target)
+                Run.PreRender:Wait()
+                if camera.CameraType==Enum.CameraType.Scriptable and not scene then
+                    camera.CameraType=Enum.CameraType.Custom
+                end
+                return
+            end
+        end
+    until os.clock()>=deadline
+end
+player:GetAttributeChangedSignal("RetrySerial"):Connect(function() faceCourse(true) end)
+player:GetAttributeChangedSignal("RaceId"):Connect(function() faceCourse(false) end)
 ]]></ProtectedString>
 					<bool name="Disabled">false</bool>
 					<Content name="LinkedSource"><null></null></Content>
@@ -2354,14 +3317,15 @@ local function resize()
 end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
 resize()
-local title=box(panel,"TextLabel","Title",14,8,270,36,navy,"TEST  /  Choose a stage")
+local level=1
+local title=box(panel,"TextButton","Title",14,8,267,36,blue,"   TEST   /   Cyber Obby    ⇄")
 title.TextXAlignment=Enum.TextXAlignment.Left
 local close=box(panel,"TextButton","Close",294,6,42,38,blue,"×")
 local buttons={}
 local function jump(i,rocket)
     if i<1 or i>count or not gui.Enabled then return end
     panel.Visible=false
-    remote:FireServer(i,rocket)
+    remote:FireServer(i,rocket,level)
 end
 for i=1,count do
     local x=13+(i-1)%6*54
@@ -2370,24 +3334,31 @@ for i=1,count do
     buttons[i]=b
     b.Activated:Connect(function() jump(i) end)
 end
+local flightCount=0
+for i=1,count do if flights[i] then flightCount+=1 end end
+local pitch=math.floor(324/math.max(1,flightCount))
 local column=0
 for i=1,count do
     if flights[i] then
-        local b=box(panel,"TextButton","Rocket"..i,13+column*81,52+(rows-1)*48,75,42,C("6634AC"),"Fly "..i)
+        local b=box(panel,"TextButton","Rocket"..i,13+column*pitch,52+(rows-1)*48,pitch-4,42,C("6634AC"),"Fly "..i)
         b.Activated:Connect(function() jump(i,true) end)
         column+=1
     end
 end
 local function update()
-    gui.Enabled=not player:GetAttribute("FerryFilm")
+    gui.Enabled=not player:GetAttribute("FerryFilm") and not player:GetAttribute("ChoosingLevel")
+    if not gui.Enabled then panel.Visible=false end
+    title.Text=level==1 and "   TEST   /   Cyber Obby    ⇄" or "   TEST   /   Solar Forge    ⇄"
     local current=player:GetAttribute("Stage")
     for i,b in buttons do
-        local selected=current==i and player:GetAttribute("Status")=="Running"
+        local selected=level==player:GetAttribute("CourseId") and current==i and player:GetAttribute("Status")=="Running"
         b.BackgroundColor3=selected and mint or blue
         b.TextColor3=selected and navy or white
     end
 end
-for _,name in {"Stage","Status","FerryFilm"} do player:GetAttributeChangedSignal(name):Connect(update) end
+title.Activated:Connect(function() level=3-level update() end)
+player:GetAttributeChangedSignal("CourseId"):Connect(function() level=player:GetAttribute("CourseId") update() end)
+for _,name in {"Stage","Status","FerryFilm","ChoosingLevel"} do player:GetAttributeChangedSignal(name):Connect(update) end
 update()
 local function show() panel.Visible=not panel.Visible end
 toggle.Activated:Connect(show)
@@ -2743,15 +3714,133 @@ end)
 				<Content name="LinkedSource"><null></null></Content>
 				<ProtectedString name="Source"><![CDATA[-- Separate rule tables keep concurrent runs independent. Gate distances
 -- stay on the original 33-stud grid. The gold relay starts the dodge section.
-local flights={}
-local function build(stage,title,relayTime,duration,spacing,route,accent)
-local F={stage=stage,title=title,accent=accent,speed=22,duration=duration,height=30,relayTime=relayTime}
+local flights={Forge={}}
+-- Solar Forge uses two authored runs per flight. Each entry is a mechanism
+-- and its crossing lane on a 3x3 grid (1 upper left, 9 lower right).
+local forgeRuns={
+    [5]={title="CINDER SLALOM",speed=31,step=1.35,accent="FF9B53",
+        "R4 R5 R6 R3 V2 R1 R4 V7 R8 R9",
+        "R6 V3 R2 R1 V4 R7 R8 R9 V6 R5 R4 V1 R2 R3"},
+    [10]={title="BLAST BELLOWS",speed=34,step=1.21,accent="FFD453",
+        "B2 B5 B8 V9 B6 B3 R2 B1 B4 B7 V8 B9 R6",
+        "B4 B1 V2 B3 B6 B9 R8 B7 B4 B1 B2 V3 B6 B5 B8 V7 B4"},
+    [15]={title="TURBINE SHAFT",speed=37,step=1.1,accent="55E0D3",
+        "T6 T3 T2 T1 K4 T7 T8 T9 K6 B5 T4 T1 K2 T3 T6 T9 K8 T7",
+        "T2 T3 K6 D9 D8 T7 K4 T1 D2 T3 T6 T9 K8 T7 D4 T1 K2 T3 K6 D9 T8 T7"},
+    [20]={title="ARC LOOM",speed=40,step=1.01,accent="F493EF",
+        "L4 L1 X2 L3 L6 X5 L7 L8 X9 L6 L2 X1 L4 L8 X6 L3 X2 L1 L5 L9 X8 L7 L4 L2 L6 L9 X8 L7 L5",
+        "X8 L9 L6 X3 L2 L4 X7 L8 L6 L3 X5 L1 L2 X3 L6 L8 X7 L5 L3 L2 X4 L8 L9 X6 L2 L1 X5 L9 L8 L7 X4 L2 L3 X6"},
+    [25]={title="CORONA COLLAPSE",speed=43,step=0.95,accent="FFBD48",
+        "C2 T3 D6 T9 C8 T7 B4 L1 X2 L6 C9 R8 T7 D4 T1 C2 X3 V6 B9 L5 L1 C4 T7 D8 C9 X6 L2 T1 D4 C7 L5 B3 V6 C9 X8 L4 T1",
+        "C6 D3 T2 C1 L4 X8 C9 T6 T3 L5 X7 C8 D9 T6 L2 C1 D4 T7 L5 X3 B6 C9 T8 C7 L4 X2 C3 D6 T9 X8 B7 R4 T1 C2 T3 L5 L7 D8 C9 X6 L2 C1 T4 T7 C8 T9 D6 C3 X2 T1 C4"},
+}
+local function foundry(F,run,box,mine)
+    local tier=F.stage/5
+    local function add(code,time,index)
+        local k=code:sub(1,1)
+        local lane=tonumber(code:sub(2))-1
+        local x,y=(lane%3-1)*8,22-math.floor(lane/3)*7
+        local a=math.atan2(y-15,x)
+        local dir=index%2==1 and 1 or -1
+        local gap=5.8-tier*.34
+        local w={time=time,d=F.distance(time),parts={},lane=lane+1}
+        local function put(p)
+            table.insert(w.parts,p)
+            return p
+        end
+        -- A pair of rails travelling across the tunnel normal to their edges.
+        local function rails(angle,offset,width,aperture,amplitude)
+            for _,side in {-1,1} do
+                local p=put(box(x,y,52,width,"press",dir*(1.9+tier*.16)))
+                p.angle,p.bias=angle,offset+side*(aperture+width/2)
+                p.slide,p.open=amplitude,side*1.65
+            end
+        end
+        local function spoke(angle,rate,r,length,width)
+            local p=put(box(0,15,length,width,"spoke",rate))
+            p.angle,p.arm=angle,r
+        end
+        local function ember(phase,rate,rad,size)
+            local p=put(mine(0,15,size,"ember",rate))
+            p.phase,p.arm=phase,rad
+        end
+        if k=="R" then
+            w.name="Ride the sliding lane"
+            rails(math.pi/2,0,23,gap,3.8)
+            put(mine(x,y>15 and 10 or 21,3.65))
+        elseif k=="V" then
+            w.name="Slip between the vents"
+            rails(0,0,21,gap,3.2)
+            put(box(x>=0 and -10 or 10,15,8,30))
+        elseif k=="B" then
+            w.name="Dodge the furnace teeth"
+            rails(0,0,21,gap,2.4)
+            for _,side in {-1,1} do
+                local p=put(box(x,y,15,7,"press",2.9))
+                p.angle,p.bias,p.open,p.slide=math.pi/2,side*12.7,side*3,0
+            end
+        elseif k=="K" then
+            -- Four red plates form a diamond in the advertised lane. Keep
+            -- the final gap steady for the last quarter-second and passage.
+            w.name="Fly through the diamond"
+            w.press=true
+            for j=0,3 do
+                local p=put(box(x,y,60,24,"corner"))
+                p.angle=math.pi*(.25+.5*j)
+                p.depth=1.7+j%2*.24
+            end
+        elseif k=="T" then
+            w.name="Fly between turbine blades"
+            put(mine(0,15,3.45))
+            for j=0,3 do spoke(a+math.pi*(.25+j*.5),dir*(1+tier*.12),11,18,2.3) end
+        elseif k=="D" then
+            w.name="Dodge the counter-rotors"
+            for _,s in {-1,1} do
+                spoke(a+s*math.pi*.5,dir*1.48,10,20,3.2)
+                ember(a+s*1.07,-dir*1.92,10,3.6)
+            end
+            put(mine(0,15,3.1))
+        elseif k=="L" or k=="X" then
+            w.name=k=="X" and "Thread the crossed beams" or "Follow the tilted rails"
+            rails(dir*.72,0,5,gap,2.45)
+            if k=="X" then
+                rails(-dir*.72,0,4.4,gap+.35,-2.1)
+            else
+                put(mine(x>0 and -8 or 8,y,4.6))
+                put(mine(x,y>=15 and 5 or 25,4))
+            end
+        elseif k=="C" then
+            w.name="Escape through the missing spark"
+            put(mine(0,15,3.65))
+            for j=1,5 do ember(a+j*math.pi/3,dir*1.35,10,3.8) end
+        else error("Unknown Forge hazard "..code) end
+        -- Translate the whole assembly together. At the crossing it is
+        -- centered, preserving the safe angle and the old steering window.
+        if F.stage==15 and (k=="T" or k=="D") then
+            for _,p in w.parts do
+                p.swayX=index%4<2 and 3.2 or -3.2
+                p.swayY=dir*2.7
+                p.axis=p.axis or "hub"
+            end
+        end
+        table.insert(F.waves,w)
+    end
+    for half=1,2 do
+        local first=half==1 and 1.85 or F.relayTime+1.85
+        for i,code in string.split(run[half]," ") do add(code,first+(i-1)*run.step,#F.waves+1) end
+    end
+end
+local function build(stage,title,relayTime,duration,spacing,route,accent,forge)
+local F={forge=forge~=nil,stage=stage,title=title,accent=accent,speed=forge and forge.speed or 22,duration=duration,height=30,relayTime=relayTime}
+F.portalDepth=stage==25 and (stage-1)*96+23 or stage*96-1
 local k=math.log(2)/32
 local cruise=F.speed*math.exp(k*relayTime)
 function F.distance(t)
+    if forge then return F.speed*math.clamp(t,0,duration) end
     return F.speed*(math.exp(k*math.clamp(t,0,relayTime))-1)/k+cruise*math.clamp(t-relayTime,0,duration-relayTime)
 end
 function F.timeAt(x)
+    if forge then return x/F.speed end
     if F.relay and x>F.relay then return relayTime+(x-F.relay)/cruise end
     return math.log(1+x*k/F.speed)/k
 end
@@ -2770,7 +3859,18 @@ F.gates={}
 for i,p in route or path do
     local d=40+33*(i-1)
     local half=8.2*.62^(F.timeAt(d)/32)
-    F.gates[i]={d,p[2],half,p[1]}
+    local g={d,p[2],half,p[1]}
+    if stage==25 then
+        g[3]=half*.93
+        if i%3~=1 then
+            g.drift=(i%2==0 and 1 or -1)*math.min(2.4,math.max(0,17-math.abs(p[1])-g[3]))
+            g.crossing=F.timeAt(d)
+        end
+    end
+    F.gates[i]=g
+end
+function F.shift(g,t)
+    return g.drift and g.drift*math.sin(2.3*(t-g.crossing)) or 0
 end
 F.relay=F.distance(relayTime)
 F.length=F.distance(F.duration)
@@ -2798,10 +3898,12 @@ local function split() return box(0,15,11,30) end
 local function sweep() return box(0,15,36,3.8,"y",1.65) end
 local function piston() return box(0,15,5,30,"x",1.6) end
 local function blades(angle,rate) return rotor(angle,rate),rotor(angle+math.pi/2,rate) end
-if stage==5 then
+if forge then
+    foundry(F,forge,box,mine)
+elseif stage==5 then
     wave("PICK A SIDE",box(0,15,7,30))
-    wave("CLIMB",box(0,5,36,14))
-    wave("DIVE",box(0,25,36,14))
+    wave("CLIMB",box(0,7.5,36,15))
+    wave("DIVE",box(0,22.5,36,15))
 elseif stage==10 then
     wave("BANK LEFT",wall(1))
     wave("CLIMB",shelf(-1))
@@ -2820,6 +3922,71 @@ elseif stage==15 then
     wave("CLIMB",shelf(-1))
     wave("TWIN PISTONS",piston(),sweep())
     wave("LAST SPIN",blades(.08,-1.25))
+elseif stage==25 then
+    -- Satellites, closing jaws and crossed diagonal beams use the same poses
+    -- for collision and display. Impact is always at t = 0 in local wave time.
+    local function orbit(rate,angle)
+        local hazards={}
+        for i=0,2 do
+            local p=mine(0,15,3.55,"orbit",rate)
+            p.phase=angle+i*math.pi*2/3
+            table.insert(hazards,p)
+        end
+        wave("ORBIT • Find a gap",table.unpack(hazards))
+    end
+    local function jaws(center,vertical)
+        local a=vertical and box(0,center-14,36,18,"jawsY",3.4) or box(center-15,15,20,30,"jawsX",3.4)
+        local b=vertical and box(0,center+14,36,18,"jawsY",3.4) or box(center+15,15,20,30,"jawsX",3.4)
+        a.side,b.side=-1,1
+        wave(vertical and "JAWS • Set altitude" or "JAWS • Line up",a,b)
+    end
+    local function scissors(rate)
+        wave("SCISSORS • Stay off diagonals",rotor(math.pi/4,rate),rotor(-math.pi/4,-rate))
+    end
+    -- Each pair keeps the old spacing. Choose a lane, then hold it.
+    local function fork()
+        wave("PICK A SIDE",split())
+        wave("WIDE DIVIDER",box(0,15,14,30))
+    end
+    orbit(1.35,0)                                           -- 1
+    jaws(0,false)
+    fork()                                                -- 3-4
+    wave("HIGH VOLTAGE",shelf(-1),mine(8,22,4))
+    scissors(1.05)
+    jaws(-7,false)
+    wave("LOW CROSSING",shelf(1),mine(6,7,5))
+    wave("TWIN MINES",mine(-10,22,4),mine(10,8,4))
+    orbit(-1.6,math.pi/2)                                   -- 10
+    jaws(22,true)
+    wave("DOUBLE SWEEP",piston(),sweep())
+    wave("BANK RIGHT",wall(-1),mine(11,7,5))
+    scissors(-1.22)
+    wave("DIVE",shelf(1))
+    jaws(0,false)
+    fork()                                                -- 17-18
+    wave("SLIDE LEFT",wall(1),mine(-9,21,4.6))
+    wave("UNDERCUT",shelf(1),piston())                       -- 20
+    orbit(1.8,math.pi)
+    wave("BANK RIGHT",wall(-1))
+    jaws(8,false)
+    wave("ROTOR",blades(.08,1.9))
+    jaws(22,true)
+    wave("CROSSFIRE",split(),sweep(),mine(10,21,4))
+    wave("FALLING EDGE",shelf(1),mine(7,7,4.5))
+    scissors(1.55)
+    orbit(-1.92,-math.pi/2)
+    jaws(15,true)                                           -- 30
+    fork()                                                -- 31-32
+    wave("RAISE THE NOSE",shelf(-1),piston())
+    wave("TWIN ROTOR",blades(-.15,-2.05))
+    jaws(-6,false)
+    wave("DIVE",shelf(1))
+    wave("LOW PASS",shelf(1),mine(-9,9,5))
+    orbit(2.12,0)
+    scissors(-1.6)
+    jaws(0,false)                                           -- 40
+    fork()                                                -- 41-42
+    wave("LAST SPIN",blades(.06,2.2))
 else
 -- Forks and broad banks
 wave("PICK A SIDE",split())
@@ -2856,13 +4023,44 @@ wave("LAST SPIN",blades(0,1.95))
 end
 function F.pose(p,t)
     local x,y,angle=p.x,p.y,0
-    if p.angle then angle=p.angle+t*p.rate
+    if p.axis=="corner" then
+        angle=p.angle
+        local open=math.clamp((-t-.28)/1.15,0,1)
+        local offset=p.h*.5+6.25+6*open*open*(3-2*open)
+        x,y=x-math.sin(angle)*offset,y+math.cos(angle)*offset
+    elseif p.axis=="press" then
+        angle=p.angle
+        local offset=p.bias+p.slide*math.sin(t*p.rate)+p.open*(1-math.cos(t*3))
+        x,y=x-math.sin(angle)*offset,y+math.cos(angle)*offset
+    elseif p.axis=="spoke" or p.axis=="ember" then
+        local spin=(p.phase or p.angle)+t*p.rate
+        local r=p.arm+(p.phase and 2.45*math.sin(t*3.1) or 0)
+        x,y=x+r*math.cos(spin),y+r*math.sin(spin)
+        if p.angle then angle=spin end
+    elseif p.axis=="orbit" then
+        local phase=p.phase+t*p.rate
+        x,y=10*math.cos(phase),15+9*math.sin(phase)
+    elseif p.axis=="jawsX" or p.axis=="jawsY" then
+        local slide=p.side*3.6*(1-math.cos(t*p.rate))
+        if p.axis=="jawsX" then x+=slide else y+=slide end
+    elseif p.angle then angle=p.angle+t*p.rate
     elseif p.axis=="x" then x+=(p.radius and 4 or 10)*math.sin(t*p.rate)
     elseif p.axis=="y" then y+=9*math.sin(t*p.rate) end
+    if p.swayX then
+        x+=p.swayX*math.sin(t*1.65)
+        y+=p.swayY*math.sin(t*2.1)
+    end
     return x,y,angle
 end
 local function struck(f,time)
-    local w=F.waves[math.floor((time-relayTime-1.6)/spacing+.5)+1]
+    local w
+    if forge then
+        local second=time>=F.relayTime
+        local index=math.floor((time-(second and F.relayTime or 0)-1.85)/spacing+.5)+1
+        w=F.waves[index+(second and forge.count or 0)]
+    else
+        w=F.waves[math.floor((time-relayTime-1.6)/spacing+.5)+1]
+    end
     if not w or math.abs(f.x-w.d)>7 then return false end
     for _,p in w.parts do
         local x,y,angle=F.pose(p,time-w.time)
@@ -2879,10 +4077,12 @@ end
 function F.new(start,resume)
     return {start=start,offset=resume and relayTime or 0,x=resume and F.relay or 0,y=15,z=0,v=0,u=0,input=Vector2.zero}
 end
-function F.advance(f,now)
+function F.advance(f,now,predictOnly)
     local target=F.distance(now-f.start+(f.offset or 0))
     while f.x<target do
-        local x=math.min(f.x+.35,target)
+        -- With constant input the damping below integrates exactly over the whole interval.
+        -- Catch up in one client step after a stall. Only the server samples collisions.
+        local x=predictOnly and target or math.min(f.x+.35,target)
         local dt=F.timeAt(x)-F.timeAt(f.x)
         local decay=math.exp(-dt*9)
         local vx,vy=f.input.X*19,f.input.Y*18
@@ -2891,16 +4091,64 @@ function F.advance(f,now)
         f.v=vy+(f.v-vy)*decay
         f.u=vx+(f.u-vx)*decay
         f.x=x
+        if predictOnly then continue end
         if f.y<1 or f.y>29 or math.abs(f.z)>17 then return "crash" end
-        if x>F.relay and struck(f,F.timeAt(x)) then return "crash" end
+        if (forge or x>F.relay) and struck(f,F.timeAt(x)) then return "crash" end
         local g=F.gates[math.floor((x-40)/33+.5)+1]
         if g then
-            if math.abs(x-g[1])<2.1 and (math.abs(f.y-g[2])>g[3]-1 or math.abs(f.z-g[4])>g[3]-1.5) then return "crash" end
+            if math.abs(x-g[1])<2.1 and (math.abs(f.y-g[2])>g[3]-1 or math.abs(f.z-g[4]-F.shift(g,F.timeAt(x)))>g[3]-1.5) then return "crash" end
         end
     end
     if f.x>=F.length then return "clear" end
 end
-flights[stage]=F
+-- Client only. Reuse one target per attempt. A burst of packets replaces
+-- the target without moving the ship or camera in the network callback.
+local historySize=16
+function F.snapshot(f,x,y,v,z,u)
+    local target=f.target
+    if not target then
+        target={start=f.start,offset=f.offset}
+        f.target=target
+    end
+    target.x,target.y,target.v,target.z,target.u=x,y,v,z,u
+    target.fresh=true
+end
+function F.predict(f,now,dt)
+    if not f.times then f.times,f.inputs,f.head={},{},0 end
+    F.advance(f,now,true)
+    local target=f.target
+    if target and target.x<=f.x then
+        if target.fresh then
+            -- Reapply actual turns after this snapshot. Using the newest drag
+            -- for the entire network delay causes jumps on direction changes.
+            local sampledAt=f.start+F.timeAt(target.x)-f.offset
+            for i=1,historySize do
+                local slot=(f.head+i-1)%historySize+1
+                local t=f.times[slot]
+                if t and t>sampledAt then
+                    target.input=f.inputs[slot]
+                    F.advance(target,t,true)
+                end
+            end
+            target.fresh=false
+        end
+        -- Compare at the same instant. Ease only the error, never the input.
+        target.input=f.input
+        F.advance(target,now,true)
+        local alpha=1-math.exp(-dt*6)
+        f.y+=(target.y-f.y)*alpha
+        f.z+=(target.z-f.z)*alpha
+        f.v+=(target.v-f.v)*alpha
+        f.u+=(target.u-f.u)*alpha
+    end
+    f.head=f.head%historySize+1
+    f.times[f.head],f.inputs[f.head]=now,f.input
+end
+if forge then
+    flights.Forge[stage]=F
+else
+    flights[stage]=F
+end
 end
 build(5,"FIRST FLIGHT",8,15,1.9,{
     {0,15},{-5,17},{-8,20},{0,16},{8,12}
@@ -2913,6 +4161,18 @@ build(15,"BLADE STORM",19,35,1.35,{
     {8,13},{3,21},{-7,19},{-4,9},{6,12},{8,20},{0,17}
 },"FF68B8")
 build(20,"ROCKET RIFT",32,63,1.04,nil,"D469FF")
+build(25,"ECLIPSE BREAK",34,80,1,{
+    {-4,18},{-9,11},{0,8},{8,14},{6,21},{-4,20},{-9,12},{-2,8},
+    {7,10},{8,20},{-2,22},{-8,15},{-2,8},{7,12},{5,21},{-5,20},
+    {-9,11},{0,8},{9,13},{2,21},{-7,18},{-6,9},{4,10},{8,19},
+    {-2,22},{-9,15},{-1,8},{8,12},{4,21},{-6,20},{-8,11},{0,15}
+},"FFBD48")
+for stage,run in forgeRuns do
+    run.count=#string.split(run[1]," ")
+    local relay=math.ceil(3.35+(run.count-1)*run.step)
+    local duration=relay+math.ceil(3.35+(#string.split(run[2]," ")-1)*run.step)
+    build(stage,run.title,relay,duration,run.step,{},run.accent,run)
+end
 return flights]]></ProtectedString>
 				<string name="ScriptGuid">{32D5D639-5494-4027-BBED-91624808280B}</string>
 				<BinaryString name="AttributesSerialize"></BinaryString>
@@ -3014,7 +4274,7 @@ function Backdrop.build(map)
         return p
     end
     -- Faceted outcrops and suspended shards, with a different mineral per district.
-    local colors={"B458FF","865BFF","EC60FD","9271FF","DB84FF","FF70CE"}
+    local colors={"B458FF","865BFF","EC60FD","9271FF","DB84FF","FF70CE","FFD365"}
     local function island(x,y,d,k,tint)
         local base=CF(x,y,-d)*A(0,rng:NextNumber(-.75,.75),0)
         local function facet(name,offset,size,col,lit)
@@ -3076,28 +4336,29 @@ function Backdrop.build(map)
     island(-87,12,2328,1.8,colors[5])
     island(91,26,2373,1.45,colors[5])
     -- Lavender cloud sea far below the jump plane.
-    for i=0,2 do
+    for i=0,3 do
         piece("Abyss",80,-134,160+820*i,1250,2,820,"8364AC",false)
     end
-    for i=0,26 do
+    for i=0,29 do
         local cloud=piece("Mist",rng:NextNumber(-160,160),rng:NextNumber(-120,-95),i*88-160,390,63,183,"CEACF3",false)
         cloud.Shape=Enum.PartType.Ball
         cloud.Transparency=.58
     end
     -- Ferry beyond the boarding pad. Match the silhouette in the local film.
-    piece("Hull",0,-3,2250,62,15,34,"53357A")
-    piece("Boot stripe",0,2,2250,63,1.25,35,cyan,true)
-    piece("Wheelhouse",0,10,2250,46,11,25,ivory)
-    piece("Pilothouse roof",0,16,2250,49,1.5,26,steel)
-    for i=-3,3 do piece("Glass",i*6,11,2237.4,5,5,.3,navy) end
+    local berth=#require(script.Parent.Stages)*96+42
+    piece("Hull",0,-3,berth,62,15,34,"53357A")
+    piece("Boot stripe",0,2,berth,63,1.25,35,cyan,true)
+    piece("Wheelhouse",0,10,berth,46,11,25,ivory)
+    piece("Pilothouse roof",0,16,berth,49,1.5,26,steel)
+    for i=-3,3 do piece("Glass",i*6,11,berth-12.6,5,5,.3,navy) end
     for _,s in ipairs({-1,1}) do
-        drum("Stack",s*17,23,2253,14,8,blue)
-        drum("Stack ring",s*17,28,2253,2,8.2,gold)
-        piece("Running light",s*27,6,2234,1,4,1,ivory,true)
+        drum("Stack",s*17,23,berth+3,14,8,blue)
+        drum("Stack ring",s*17,28,berth+3,2,8.2,gold)
+        piece("Running light",s*27,6,berth-16,1,4,1,ivory,true)
     end
-    piece("Mast",0,31,2250,1.1,30,1.1,ivory)
-    piece("Yard",0,41,2250,20,1,1,ivory)
-    drum("Ferry beacon",0,47,2250,4,4,cyan,true)
+    piece("Mast",0,31,berth,1.1,30,1.1,ivory)
+    piece("Yard",0,41,berth,20,1,1,ivory)
+    drum("Ferry beacon",0,47,berth,4,4,cyan,true)
     folder.Parent=map
 end
 return Backdrop
@@ -3132,14 +4393,15 @@ local function block(parent,name,size,cf,color,solid,mat)
     p.Parent=parent
     return p
 end
-function Course.new(parent)
+function Course.new(parent,depth)
+    local forge=depth>0
     local self={}
     local world=Instance.new("Folder")
-    world.Name="SkylineCourse"
+    world.Name=forge and "ForgeCourse" or "SkylineCourse"
     local floors,dangers,movers,tiles,breakable={},{},{},{},{}
     local stage,base,folder
     local function section(i)
-        stage,base=i,(i-1)*96
+        stage,base=i,depth+(i-1)*96
         floors[i],dangers[i]={},{}
         folder=Instance.new("Folder")
         folder.Name=string.format("Stage%02d",i)
@@ -3147,7 +4409,7 @@ function Course.new(parent)
     end
     local function at(x,y,d) return C(x,y,-base-d) end
     local function moving(p,fn)
-        table.insert(movers,{part=p,pose=fn})
+        table.insert(movers,{part=p,pose=fn,stage=stage})
     end
     local function hazard(name,size,cf,color,fn)
         local p=block(folder,name,size,cf,color,false,neon)
@@ -3163,6 +4425,7 @@ function Course.new(parent)
         return f
     end
     local function tile(f,kind)
+        f.stage=stage
         f.kind=kind
         f.color=f.part.Color
         table.insert(tiles,f)
@@ -3178,6 +4441,125 @@ function Course.new(parent)
             return origin*A(0,(t*speed)%(2*pi),0)
         end)
     end
+    if forge then
+        -- Every row has its own landing line. Short traverses require lateral jumps,
+        -- while the two breach sections retain the giant's 14-stud impact grid.
+        local route={
+            {"NNNSNNN",-5,-12,-5,3,11,5,-3}, -- Razor Ridge
+            {"SMSMSMM",4,8,2,-5,-9,-3,3}, -- Piston Row
+            {"SHNHNHH",-7,-1,7,11,3,-4,-1}, -- Redline
+            {"NCCNCCCN",4,11,14,7,0,-8,-12,-4}, -- Loose Rivets
+            {"WMWCWMW",-5,-10,-4,4,10,5,0}, -- Blast Door
+            {"SKNSKNS",-4,-9,-3,5,10,4,-3}, -- Hammer House
+            {"BBNBBNB",5,11,5,-2,-10,-6,1}, -- Kiln Belts
+            {"WNWMWNW",0,9,5,-3,-9,-4,3}, -- Quench
+            {"LNMLNLN",4,10,4,-4,-10,-5,2}, -- Spark Mill
+            {"SKNHKMH",-4,-10,-3,4,10,4,0}, -- Blast Bellows
+            {"NQQNQQQN",-3,-7,-4,2,7,9,4,-2}, -- Split Furnace
+            {"SASAKNA",5,10,2,-6,-10,-3,3}, -- Hot Press
+            {"GGGGGG",0,0,0,0,0,0}, -- Fracture
+            {"MCCMNCCM",-2,-8,-10,-4,3,11,9,2}, -- Flux
+            {"LNLKSLM",4,11,4,-3,-10,-6,0}, -- Turbine Shaft
+            {"WQWQMWQW",-6,-11,-5,2,8,11,5,0}, -- Foundry Rain
+            {"SPNSPNP",3,10,4,-4,-10,-4,2}, -- Pendulum Pit
+            {"HLNHLNHL",-3,-9,-13,-6,2,9,11,4}, -- Arc Weld
+            {"WCCWQCCW",4,11,6,0,-6,-12,-6,1}, -- Aftershock
+            {"GGGGML",0,0,0,0,4,0}, -- Arc Loom
+            {"NBMCNBMM",4,10,5,-2,-9,-12,-6,1}, -- Chain Drive
+            {"KHPNKHP",4,10,5,-3,-10,-5,1}, -- Pressure Lock
+            {"WQPWWPQW",5,11,4,-4,-10,-5,3,0}, -- Iron Will
+            {"MCNLMPKH",-4,-10,-6,1,9,12,6,1}, -- Solar Flare
+        }
+        local copper,coal="F89942","624155"
+        local widths={S=9,N=6.4,C=7.6,B=8,M=8,W=15,H=8,A=14,P=13,K=10,L=13}
+        for index,line in ipairs(route) do
+            section(index)
+            local n=#line[1]
+            local stride=70/(n-1)
+            local tier=math.floor((index-1)/5)
+            local function landing(i)
+                local d=18+(i-1)*stride
+                local side=i%2==0 and 1 or -1
+                local x,kind=line[i+1],line[1]:sub(i,i)
+                local length=n==6 and 8.5 or n==7 and 6.6 or 5.85
+                if index>=11 then length-=.55 end
+                if index>=21 then length-=.45 end
+                if index>=16 and i>1 and i%3==0 and kind~="H" and kind~="G" then
+                    -- Heat seams span air gaps, leaving both takeoff and landing clear.
+                    hazard("Lava",V(36,.62,.75),at(0,.9,d-stride/2),red)
+                end
+                if kind=="G" then
+                    for lane=-1,1 do
+                        if lane~=(i%2==0 and 1 or -1) then
+                            tile(pad(lane*13,d,9,length,0,copper),"Breach")
+                        else
+                            tile(pad(lane*13,d,8,length,0,iris,1.5,"Fuse"),"Crumble")
+                        end
+                    end
+                    return
+                elseif kind=="Q" then
+                    for _,s in {-1,1} do
+                        local f=tile(pad(x+4*s,d,6.6,length,0,s==1 and "52CED5" or "FFC05D",1.5,"Fuse"),"Pulse")
+                        f.offset=i*.87+(s==1 and 2.25 or 0)
+                    end
+                    return
+                end
+                local height=kind=="N" and (i%3)*.65 or 0
+                local width=widths[kind]-(kind=="N" and .35*tier or 0)
+                local tint=kind=="C" and iris or kind=="B" and teal or i%2==0 and copper or coal
+                local f=pad(x,d,width,length,height,tint,1.5,kind=="C" and "Fuse" or "Deck")
+                if kind=="M" then
+                    local rate=1.6+tier*.22
+                    moving(f.part,function(t)
+                        local phase=t*rate+i*1.6
+                        return f.home+V(4.5*sin(phase),0,index>=14 and 1.25*cos(phase) or 0)
+                    end)
+                elseif kind=="C" then
+                    tile(f,"Crumble")
+                elseif kind=="B" then
+                    f.belt=V(side*(8+tier),0,0)
+                    for _,z in {-1,1} do
+                        block(folder,"Flow",V(3,.09,.55),at(x,.15,d+z)*A(0,-side*z*.62,0),teal,false,neon)
+                    end
+                elseif kind=="H" then
+                    local prev=i==1 and x or line[i]
+                    local lineDepth=i==1 and 14 or d-stride/2
+                    hazard("Lava",V(18,.76,1),at((x+prev)/2,1.2,lineDepth),red)
+                elseif kind=="L" then
+                    laser(x,1,d,5.75,side*(1.55+index*.034))
+                elseif kind=="A" then
+                    local origin=at(x,3,d)
+                    hazard("Hammer",V(4.6,6,4),origin,red,function(t)
+                        return origin+V(6*sin(t*2.35+i),0,0)
+                    end)
+                elseif kind=="K" or kind=="P" then
+                    local pivot=at(x,17,d)
+                    local function head(t)
+                        local a=t*(1.62+tier*.14)+i
+                        if kind=="K" then
+                            return pivot*C(0,-14+14*math.min(1,1.1*(1+sin(a))),0)
+                        end
+                        return pivot*A(0,0,.92*sin(a))*C(0,-14,0)
+                    end
+                    local w=kind=="K" and 11 or 5.2
+                    block(folder,"Truss",V(17,1,1.7),pivot,coal,false)
+                    hazard("Hammer",V(w,6,4.2),head(0),red,head)
+                    local stem=block(folder,"Ram",V(.72,14,.72),head(0)*C(0,7,0),coal,false)
+                    moving(stem,function(t) return head(t)*C(0,7,0) end)
+                end
+            end
+            for i=1,n do landing(i) end
+            -- Static furnace stacks frame the route without per-frame effects.
+            for _,side in {-1,1} do
+                local h=22+(index*13+side*7)%29
+                local x=side*(65+index%4*7)
+                block(folder,"Kiln",V(15,h,18),at(x,h/2-17,47),coal,false)
+                block(folder,"Heat",V(15.3,1.2,18.3),at(x,h-19,47),copper,false,neon)
+                block(folder,"Flue",V(8,15,8),at(x,h-10,47),"392C46",false)
+                block(folder,"Lip",V(8.2,.7,8.2),at(x,h-2.5,47),gold,false,neon)
+            end
+        end
+    else
     section(1)
     rows(function(i,d,s)
         pad(s*3,d,14,10,(i==3 or i==4) and 1.5 or 0,i%2==0 and teal or iris)
@@ -3365,7 +4747,7 @@ function Course.new(parent)
             block(folder,"Emitter",V(1,1.4,1.3),origin*C(side*11,0,0),iris,false,neon)
         end
     end
-    -- Last Ferry: two choices on every row, and no lane lasts three rows.
+    -- Last Stand: two choices on every row, and no lane lasts three rows.
     section(23)
     local missing={-1,0,1,-1,0,1}
     rows(function(i,d)
@@ -3376,6 +4758,35 @@ function Course.new(parent)
             end
         end
     end)
+    -- Switchback: alternate fixed takeoffs with moving landings.
+    section(24)
+    for i,x in {-3.5,2.4,4,-2.4,-4,2.4,3.5} do
+        local sliding=i%2==0
+        local f=pad(x,17+(i-1)*12,sliding and 7 or 7.4,7,0,sliding and iris or teal)
+        if sliding then
+            local phase=i*1.14
+            moving(f.part,function(t)
+                return f.home+V(3.2*sin(1.9*t+phase),0,0)
+            end)
+        end
+    end
+    for _,d in {23,47,71} do
+        local line=at(0,.84,d)
+        hazard("Laser",V(24,.56,.58),line,red)
+        for _,s in {-1,1} do
+            block(folder,"Emitter",V(.8,1.8,1.4),line*C(s*12,0,0),iris,false,neon)
+        end
+    end
+    -- The final checkpoint leads straight into the launch portal.
+    end
+    section(25)
+    pad(0,19,22,16,0,forge and gold or steel)
+    for _,s in {-1,1} do
+        block(folder,"Runway",V(.28,.08,16),at(s*10.6,.05,19),gold,false,neon)
+        for i=0,2 do
+            block(folder,"Arrow",V(3,.09,.55),at(s*1.2,.06,13+i*3)*A(0,-s*.62,0),gold,false,neon)
+        end
+    end
     local function phase(f,n)
         if f.phase==n then return end
         f.phase=n
@@ -3394,10 +4805,11 @@ function Course.new(parent)
         end
     end
     local nextPose=0
-    function self:step(now,dt)
+    function self:step(now,dt,nearby)
         if now>=nextPose then
             nextPose=now+1/30
             for _,m in ipairs(movers) do
+                if nearby and not nearby[m.stage] then continue end
                 local cf=m.pose(now)
                 m.part.CFrame=cf
                 if m.part.CanCollide then
@@ -3406,6 +4818,7 @@ function Course.new(parent)
             end
         end
         for _,f in ipairs(tiles) do
+            if nearby and not nearby[f.stage] and not f.fall then continue end
             if f.kind=="Pulse" then
                 local t=(now+f.offset)%4.5
                 phase(f,t<2.4 and "Solid" or t<3.1 and "Warning" or "Gone")
@@ -3437,7 +4850,7 @@ function Course.new(parent)
     function self:contact(root,humanoid,now,ground)
         local carried=Vector3.zero
         local v=root.Position
-        local idx=math.floor(-v.Z/96)+1
+        local idx=math.floor((-v.Z-depth)/96)+1
         if not floors[idx] then return end
         local foot=v.Y-root.Size.Y*.5-humanoid.HipHeight
         if humanoid.RigType==Enum.HumanoidRigType.R6 then foot=foot-2 end
@@ -3447,7 +4860,7 @@ function Course.new(parent)
                 if p.CanCollide and abs(v.Z-p.Position.Z)<=p.Size.Z*.5+.5 and
                     abs(v.X-p.Position.X)<=p.Size.X*.5+1 and abs(foot-f.top)<1.1 then
                     if f.kind=="Crumble" and not f.fall then
-                        f.fall,f.restore=now+.49,now+3.6
+                        f.fall,f.restore=now+(forge and .39 or .49),now+(forge and 2.6 or 3.6)
                         phase(f,"Warning")
                     end
                     break
@@ -3488,163 +4901,163 @@ return Course
 			<Item class="ModuleScript" referent="RBXCYBEROBBY2">
 				<Properties>
 					<Content name="LinkedSource"><null></null></Content>
-					<ProtectedString name="Source"><![CDATA[-- Isolated social staging area. The controller owns selection, invites and course entry.
-local Lobby={}
-local V,CF=Vector3.new,CFrame.new
-local CENTER_X,CENTER_Z=200,30
-local HALF_X,HALF_Z=39,29
-Lobby.LevelName="Level 1: Cyber Obby"
-Lobby.MaxPlayers=8
-local slots={{-18,9},{-6,9},{6,9},{18,9},{-18,19},{-6,19},{6,19},{18,19}}
-local navy,deck,trim,cyan,violet,ice="172338","26354A","364C65","5DF4E3","AB93FF","F0F7FF"
+					<ProtectedString name="Source"><![CDATA[-- Rift Plaza. A clear central avenue separates the two arrival areas.
+local Lobby={MaxPlayers=100}
+local V,CF,A=Vector3.new,CFrame.new,CFrame.Angles
+local X,Z=424,48
+local W,D=100,84
+local night,slate,ice,sea,gold,purple="141529","32304E","FAF4FF","56F3DF","FFBB4D","9774FF"
+local neon=Enum.Material.Neon
 function Lobby.spawn(index)
-    -- Remains within the safety deck even if the caller passes a non-roster index.
-    local n=math.floor(tonumber(index) or 1)
-    local slot=slots[(n-1)%#slots+1]
-    return V(CENTER_X+slot[1],4,CENTER_Z+slot[2])
+    local n=(index-1)%Lobby.MaxPlayers
+    local x=(math.floor(n%10/2)*12+6)*(n%2==0 and 1 or -1)
+    return V(X+x,4,Z+math.floor(n/10)*7+10)
 end
-function Lobby.contains(position)
-    -- Bounds include the actual wall thickness and camera-height jumps.
-    return math.abs(position.X-CENTER_X)<=HALF_X+1
-        and math.abs(position.Z-CENTER_Z)<=HALF_Z+1
-        and position.Y>=-2 and position.Y<=17
+function Lobby.contains(v)
+    return math.abs(v.X-X)<=W+1 and math.abs(v.Z-Z)<=D+1 and v.Y>=-3 and v.Y<=22
 end
 function Lobby.build(parent)
     local f=Instance.new("Folder")
     f.Name="CyberLobby"
-    local function part(name,size,x,y,z,color,solid,material)
+    local function part(name,size,cf,tint,material,solid)
         local p=Instance.new("Part")
-        p.Name,p.Size,p.CFrame=name,size,CF(CENTER_X+x,y,CENTER_Z+z)
-        p.Anchored=true
-        p.CanCollide,p.CanQuery,p.CanTouch=solid and true or false,solid and true or false,false
-        p.CastShadow=false
-        p.Color,p.Material=Color3.fromHex(color),material or Enum.Material.Metal
+        p.Name,p.Size,p.CFrame=name,size,CF(X,0,Z)*cf
+        p.Anchored,p.CanCollide,p.CanQuery,p.CanTouch,p.CastShadow=true,solid==true,solid==true,false,false
+        p.Material,p.Color=material or Enum.Material.SmoothPlastic,Color3.fromHex(tint)
         p.Parent=f
         return p
     end
-    local function glow(name,size,x,y,z,color)
-        return part(name,size,x,y,z,color,false,Enum.Material.Neon)
+    local function disk(name,at,d,h,tint,mat,vertical)
+        local rot=vertical and A(0,math.pi/2,0) or A(0,0,math.pi/2)
+        local p=part(name,V(h,d,d),at*rot,tint,mat)
+        p.Shape=Enum.PartType.Cylinder
+        return p
     end
-    local function sign(name,body,w,h,x,y,z,materialColor,letters)
-        local p=part(name,V(w,h,.28),x,y,z,materialColor,false)
+    local function sign(name,at,w,h,text,tint)
+        local p=part(name,V(w,h,.26),at,night)
         local g=Instance.new("SurfaceGui")
+        g.Name="Lettering"
         g.Face=Enum.NormalId.Back
-        g.PixelsPerStud,g.MaxDistance,g.LightInfluence=33,96,0
+        g.CanvasSize=Vector2.new(w*28,h*28)
+        g.LightInfluence,g.MaxDistance=0,178
         g.Parent=p
-        local text=Instance.new("TextLabel")
-        text.Size=UDim2.fromScale(1,1)
-        text.Font,text.BackgroundTransparency,text.TextScaled=Enum.Font.GothamBold,1,true
-        text.TextColor3,text.Text=Color3.fromHex(letters),body
-        text.Parent=g
+        local label=Instance.new("TextLabel")
+        label.Name="Label"
+        label.Position=UDim2.fromScale(.04,.08)
+        label.Size=UDim2.fromScale(.92,.84)
+        label.BackgroundTransparency=1
+        label.Font,label.TextScaled=Enum.Font.GothamBlack,true
+        label.Text,label.TextColor3=text,Color3.fromHex(tint)
+        label.Parent=g
+        return p
     end
-    part("LobbyDeck",V(HALF_X*2+2,2,HALF_Z*2+2),0,-1,0,deck,true,Enum.Material.Concrete)
-    -- Native spawn is safe even before CharacterAdded routes a player to a slot.
+    part("LobbyDeck",V(2*W,3,2*D),CF(0,-1.5,0),slate,Enum.Material.Concrete,true)
     local spawn=Instance.new("SpawnLocation")
     spawn.Name,spawn.Anchored,spawn.Neutral,spawn.Duration="LobbySpawn",true,true,0
-    spawn.Size,spawn.CFrame=V(8,.2,8),CF(CENTER_X,-.1,CENTER_Z+8)
+    spawn.Size,spawn.CFrame=V(6,.2,6),CF(X,-.1,Z+6)
     spawn.Transparency,spawn.CastShadow=1,false
     spawn.CanCollide,spawn.CanTouch,spawn.CanQuery=false,false,false
     spawn.Parent=f
-    for _,side in ipairs({-1,1}) do
-        part("SideGuardBase",V(1.3,2.1,HALF_Z*2),side*HALF_X,1.05,0,trim,true)
-        local sideGlass=part("SideGuardGlass",V(.72,10,HALF_Z*2),side*HALF_X,7.1,0,ice,true,Enum.Material.Glass)
-        sideGlass.Transparency=.88
-        glow("SideRail",V(.92,.18,HALF_Z*2),side*HALF_X,2.18,0,cyan)
-        part("EndGuardBase",V(HALF_X*2+1.6,2.1,1.3),0,1.05,side*HALF_Z,trim,true)
-        local endGlass=part("EndGuardGlass",V(HALF_X*2+1.6,10,.72),0,7.1,side*HALF_Z,ice,true,Enum.Material.Glass)
-        endGlass.Transparency=.88
-        glow("EndRail",V(HALF_X*2,.18,.92),0,2.18,side*HALF_Z,violet)
+    -- Low solid parapets, clear views, invisible safety barriers.
+    for i=0,3 do
+        local length=i%2==0 and W or D
+        local t=A(0,i*math.pi/2,0)*CF(0,0,(i%2==0 and D or W)-.6)
+        part("Wall",V(length*2,2,1.3),t*CF(0,1,0),night,nil,true)
+        part("Rail",V(length*2,.18,1.35),t*CF(0,2,0),purple,neon)
+        part("Guard",V(length*2,25,1),t*CF(0,12,0),night,nil,true).Transparency=1
     end
-    -- A shared compass rose leads straight to a lighthouse-shaped departure gate.
-    local A= CFrame.Angles
-    local amber="FFB14D"
-    local function disk(name,x,y,z,width,height,col,vertical,lit)
-        local p=part(name,V(height,width,width),x,y,z,col,false,
-            lit and Enum.Material.Neon or Enum.Material.Metal)
-        p.Shape=Enum.PartType.Cylinder
-        p.CFrame=p.CFrame*(vertical and A(0,math.pi/2,0) or A(0,0,math.pi/2))
-        return p
-    end
-    local function pool(p,color,range,brightness)
-        local l=Instance.new("PointLight")
-        l.Color,l.Range,l.Brightness=Color3.fromHex(color),range,brightness
-        l.Shadows=false
-        l.Parent=p
-    end
-    disk("CircleRim",0,.015,2,27,.05,cyan,false,true)
-    disk("CircleDeck",0,.047,2,26.35,.055,navy)
-    disk("Compass",0,.08,2,20,.05,trim)
-    disk("CompassInset",0,.113,2,19.5,.05,deck)
-    for i=0,15 do
-        local angle=i*math.pi/8
-        local major=i%4==0
-        local k=part("Bearing",V(major and .55 or .24,.05,major and 2 or .95),
-            11.6*math.sin(angle),.108,2+11.6*math.cos(angle),major and ice or violet,false,
-            major and Enum.Material.Neon or Enum.Material.Metal)
-        k.CFrame=k.CFrame*A(0,angle,0)
-    end
-    for _,side in ipairs({-1,1}) do
-        for _,z in ipairs({7,2,-3,-12,-16}) do
-            local arrow=glow("Depart",V(3.75,.05,.6),side*1.52,.17,z,cyan)
-            arrow.CFrame=arrow.CFrame*A(0,-side*.57,0)
-        end
-        -- Low lounge benches frame the gathering space outside spawn sightlines.
-        for _,z in ipairs({-6,9}) do
-            local x=side*28
-            part("Bench",V(4,1.3,11),x,.65,z,navy,true)
-            part("Cushion",V(4,.42,11),x,1.51,z,trim,true,Enum.Material.SmoothPlastic)
-            part("Back",V(.55,3.2,11),x+side*1.8,1.6,z,navy,true)
-            glow("SeatLight",V(.15,.16,10),x-side*2,.55,z,violet)
-        end
-        -- Suspended pilot lights and stepped silhouettes outside the glass.
+    for _,side in {-1,1} do
+        part("Arrival court",V(55,.08,77),CF(side*34,.005,35),"282740",Enum.Material.Slate)
+        part("Avenue",V(.22,.08,75),CF(side*6,.035,36),sea,neon)
         for i=1,5 do
-            local x=side*(15+6*i)
-            local h=({13,21,17,26,12})[i]
-            local z=-35-(i%2)*5
-            part("HarbourPylon",V(5.5,h+12,6),x,(h-12)/2,z,navy,false)
-            part("PylonCap",V(5.9,.7,6.4),x,h,z,trim,false)
-            glow("PilotLight",V(3.6,.35,.15),x,h-1,z+3.1,i%2==0 and violet or cyan)
-            glow("MooringLine",V(.25,h*.6,.15),x-side*1.65,h*.5,z+3.1,"446692")
+            part("Crossing",V(54,.06,.24),CF(side*34,.04,i*14-3),"494662")
         end
-        local x=side*13
-        part("JettyPillar",V(3,10,4),x,5,-21,navy,false)
-        part("JettyCap",V(3.4,.6,4.4),x,10,-21,trim,false)
-        local lamp=glow("JettyLight",V(.46,8,.28),x,5,-18.95,cyan)
-        pool(lamp,cyan,16,1.5)
+        for _,z in {-18,14,48} do
+            local seat=CF(side*78,0,z)
+            part("Garden",V(12,2.4,22),seat*CF(0,1,0),night,nil,true)
+            part("Moss",V(11.4,.42,21.4),seat*CF(0,2.25,0),"398678",Enum.Material.Grass,true)
+            part("Bench",V(4,1.6,18),seat*CF(-side*8,.8,0),"A45C52",Enum.Material.WoodPlanks,true)
+            part("Seat trim",V(.18,.12,18),seat*CF(-side*10,1.3,0),gold,neon)
+            for k=-1,1 do
+                local tree=seat*CF(k*1.6,2,k*6)
+                local h=k==0 and 12 or 7
+                part("Trunk",V(1.2,h,1.2),tree*CF(0,h*.5,0),"583846",Enum.Material.Wood,true)
+                part("Crown",V(7,6,7),tree*CF(0,h,0)*A(.16,.6,k*.18),k==0 and "E66EA8" or "A75693",Enum.Material.Grass).Shape=Enum.PartType.Ball
+            end
+        end
+        for i=1,6 do
+            local h=14+(i*17)%27
+            local tower=CF(side*(62+i*10),h/2-9,-95+i*2)
+            part("Skyline",V(9,h+18,10),tower,"25253F")
+            part("Beacon",V(6,.65,1),tower*CF(0,h*.5+7,5),i%2==0 and sea or gold,neon)
+        end
     end
-    -- Layered porthole. All scenery stays behind the approach and avatar camera.
-    disk("GateCase",0,7,-22,24,2,navy,true)
-    disk("GateHalo",0,7,-20.88,23,.32,cyan,true,true)
-    disk("GateInset",0,7,-20.6,22,.34,trim,true)
-    disk("Aperture",0,7,-20.34,20.6,.3,"272452",true)
-    disk("Sunset",0,8.5,-20.08,14,.18,"E97558",true,true)
-    for _,y in ipairs({4.2,5.6,7}) do
-        part("Haze",V(14,.29,.12),0,y,-19.87,"272452",false)
+    for i=0,5 do
+        for _,side in {-1,1} do
+            part("Chevron",V(3.9,.05,.64),CF(side*1.53,.1,62-i*11)*A(0,-side*.61,0),sea,neon)
+        end
     end
-    -- Rift Runner gate portrait
-    local function slant(p,a) p.CFrame=p.CFrame*A(0,0,a) end
-    part("Armor",V(6,7.7,1),0,3.85,-19.1,"201D38",false)
-    part("Hood",V(5,5,1.3),0,10,-19,"090619",false)
+    disk("Plaza rim",CF(0,.04,-14),39,.06,"8B6CCB",neon)
+    disk("Plaza",CF(0,.09,-14),38,.06,night)
+    disk("Compass",CF(0,.13,-14),29,.05,"49426E")
+    disk("Compass inset",CF(0,.16,-14),28.35,.04,"272541")
+    for i=0,7 do
+        part("Bearing",V(.5,.04,2.5),CF(0,.19,-14)*A(0,i*math.pi/4,0)*CF(0,0,-16.3),i%2==0 and gold or ice,neon)
+    end
+    -- A giant above the departure gates, silhouetted against the setting sun.
+    local sky=CF(0,27,-93)
+    disk("Corona",sky,57,1.3,"FF9867",neon,true)
+    disk("Eclipse",sky*CF(0,1,1),52,1,night,nil,true)
+    part("Mantle",V(32,21,12),sky*CF(0,-12,7),"1B1934")
+    part("Visor",V(19,15,12),sky*CF(0,7,9),"0B091B")
     for _,s in {-1,1} do
-        slant(part("Arm",V(2.6,7,1),s*4.3,4,-19,navy,false),s*.26)
-        slant(part("Shard",V(2,2,1.2),s*5,8.5,-19,"6854A2",false),s*.6)
-        slant(part("Fold",V(.92,5.5,1.6),s*2.64,10,-19,"423969",false),s*.18)
-        slant(part("Peak",V(4,1.3,1.8),s*1.4,12.84,-19,"302949",false),-s*.46)
-        slant(glow("Eye",V(1.48,.46,.2),s*1.1,10.6,-18.24,"FFF0FF"),s*.36)
-        slant(glow("Grin",V(1.8,.29,.2),s*.8,9,-18.24,"FF41CF"),s*.42)
-        slant(glow("Flux",V(3.7,.3,.2),s*1.6,5.6,-18.48,"933DFF"),s*.4)
+        part("Peak",V(15,4,14),sky*CF(s*5,15,9)*A(0,0,-s*.44),"514677")
+        part("Cowl",V(3,18,14),sky*CF(s*10,6,9)*A(0,0,s*.14),"393554")
+        part("Eye",V(5.6,1.6,.6),sky*CF(s*4,8,15.2)*A(0,0,s*.36),"FF3BCC",neon)
+        part("Glint",V(4.5,.62,.7),sky*CF(s*4,8,15.3)*A(0,0,s*.36),ice,neon)
+        part("Grin",V(6,.88,.6),sky*CF(s*3,2.5,15.3)*A(0,0,s*.4),"FF3BCC",neon)
+        part("Armor",V(14,12,16),sky*CF(s*17,-7,7)*A(0,0,s*.35),"464568")
+        part("Flux",V(14,.64,1),sky*CF(s*17,-4,15.1)*A(0,0,s*.35),purple,neon)
     end
-    local core=glow("Rift",V(1.5,1.5,.4),0,5,-18.3,"CA89FF")
-    slant(core,math.pi/4)
-    pool(core,"933DFF",21,2.3)
-    sign("LevelSign","01   /   CYBER OBBY",16,2.6,0,16.9,-18.8,navy,ice)
-    local entry=part("Departure",V(1,1,1),0,3,-16,navy,false)
-    entry.Transparency=1
-    local prompt=Instance.new("ProximityPrompt")
-    prompt.Name,prompt.ActionText,prompt.ObjectText="JoinRun","Play","Cyber"
-    prompt.KeyboardKeyCode,prompt.GamepadKeyCode=Enum.KeyCode.E,Enum.KeyCode.ButtonX
-    prompt.MaxActivationDistance,prompt.HoldDuration,prompt.RequiresLineOfSight=11,0,false
-    prompt.Parent=entry
+
+    for i=1,2 do
+        local n=i==1 and -1 or 1
+        local gate=CF(n*27,0,-49)*A(0,-n*.24,0)
+        local tint=i==1 and sea or gold
+        disk("Portal",gate*CF(0,9,0),21,2.4,night,nil,true)
+        disk("Portal edge",gate*CF(0,9,1.3),19.6,.4,tint,neon,true)
+        disk("Well",gate*CF(0,9,1.58),18.6,.25,"26203E",nil,true)
+        disk("Iris",gate*CF(0,9,1.82),15,.22,"40355C",nil,true)
+        disk("Center",gate*CF(0,9,2),14,.21,night,nil,true)
+        for _,s in {-1,1} do
+            part("Gate post",V(2.6,14,4),gate*CF(s*10,7,0),slate,Enum.Material.Metal,true)
+            part("Gate line",V(.4,11,.1),gate*CF(s*10,7,2.05),tint,neon)
+            part("Crown",V(3,1,4.2),gate*CF(s*10,14,0),ice)
+        end
+        local range=i==1 and "Cyber Obby" or "Solar Forge"
+        sign("Range",gate*CF(0,10.5,2.38),13,3.8,"LEVEL 0"..i,tint):SetAttribute("GateLevel",i)
+        sign("Portal name",gate*CF(0,7.3,2.38),12,2.1,string.upper(range),ice)
+        disk("Landing",gate*CF(0,.06,7),16,.08,tint,neon)
+        disk("Landing inset",gate*CF(0,.12,7),15,.06,night)
+        local entry=part("Terminal",V(2,2,2),gate*CF(0,3.8,6),night)
+        entry.Transparency=1
+        local prompt=Instance.new("ProximityPrompt")
+        prompt.Name,prompt.ActionText,prompt.ObjectText="Browse","Choose level",range
+        prompt:SetAttribute("Level",i)
+        prompt.KeyboardKeyCode,prompt.GamepadKeyCode=Enum.KeyCode.E,Enum.KeyCode.ButtonX
+        prompt.MaxActivationDistance,prompt.HoldDuration,prompt.RequiresLineOfSight=13,0,false
+        prompt.Parent=entry
+        local goal=(gate*CF(0,0,7)).Position
+        local origin=V(0,0,-14)
+        local dir=(goal-origin).Unit
+        local length=(goal-origin).Magnitude-27
+        local mid=origin+dir*(19+length*.5)+V(0,.055,0)
+        local line=CFrame.lookAt(mid,mid+dir)
+        part("Walk",V(8,.07,length),line,"211D39")
+        for _,s in {-1,1} do
+            part("Lane",V(.26,.08,length),line*CF(s*3.86,.02,0),tint,neon)
+        end
+    end
     f.Parent=parent
     return f
 end
@@ -3765,7 +5178,7 @@ local function beacon(parent)
     light.Parent=lens
     return m
 end
-function Giant.new(parent)
+function Giant.new(parent,depth)
     local root = Instance.new("Folder")
     root.Name = "Rift Runner"
     local self = setmetatable({root=root,body=torso(root),head=beacon(root),legs={},arms={}},Giant)
@@ -3808,6 +5221,7 @@ function Giant.new(parent)
         spark.Transparency = 1
         self.sparks[i] = spark
     end
+    self.depth=depth or 0
     self:reset()
     root.Parent = parent
     return self
@@ -3869,9 +5283,9 @@ local function walk(self,now)
     return feet[1],moving,shift,lift
 end
 function Giant:reset()
-    self.feet={V(45,0,-40),V(47,0,-26)}
+    self.feet={V(45,0,-40-self.depth),V(47,0,-26-self.depth)}
     self.nextFoot,self.stride,self.lastPose,self.transition=1,nil,nil,nil
-    self.clock,self.nextFrame,self.target,self.when,self.patrolZ = 0,0,nil,nil,-33
+    self.clock,self.nextFrame,self.target,self.when,self.patrolZ = 0,0,nil,nil,-33-self.depth
     self.lastPhase,self.look,self.speed = nil,nil,0
     self:update(0,0,{phase="Waiting"})
 end
@@ -3901,7 +5315,7 @@ function Giant:update(now,dt,state)
     local striking = self.target and elapsed < 1.34
     -- Advance on every simulation step, independently of the visual frame budget.
     -- A 65-stud approach can complete before the descent begins.
-    local dest = striking and self.target.Z or (state.zoneZ or -33)
+    local dest = striking and self.target.Z or (state.zoneZ or -33-self.depth)
     local dz = dest-self.patrolZ
     local pursuit = phase=="Pursuit" and not striking
     local cap = pursuit and (state.pursuitCap or 125) or 96
@@ -4074,13 +5488,13 @@ local cause={Stomp="Stomped",Sweep="Hand sweep • jump over it",Smash="Deck sma
 local mix={"Sweep","Throw","Smash","Stomp","Feint"}
 local function exposed(d,now)
     if d.status~="Running" or not d.pos or not stages[d.stage] or now<(d.shield or 0) then return false end
-    local depth=-d.pos.Z-(d.stage-1)*96
+    local depth=-d.pos.Z-d.depth-(d.stage-1)*96
     return depth>11 and depth<95 and math.abs(d.pos.X)<=20 and d.pos.Y>=0 and d.pos.Y<18
 end
-function Hunt.new(map,course)
+function Hunt.new(map,course,level,depth)
     return setmetatable({
-        course=course,giant=Giant.new(map),rng=Random.new(),
-        state={phase="Patrol",zoneZ=-33},samples=setmetatable({},{__mode="k"}),
+        level=level,depth=depth,course=course,giant=Giant.new(map,depth),rng=Random.new(),
+        state={phase="Patrol",zoneZ=-33-depth},samples=setmetatable({},{__mode="k"}),
         ready=0,noticed=0,
     },Hunt)
 end
@@ -4105,8 +5519,9 @@ local function commit(self,p,d,now)
     local attack=choose(self,d.stage)
     local t=duration[attack]
     if d.stage>=19 and attack=="Stomp" then t=1.33 end
+    if d.level==2 then t*=.87 end
     local v=self.samples[p].v
-    local base=(d.stage-1)*96
+    local base=d.depth+(d.stage-1)*96
     local lead=t*self.rng:NextNumber(.94,1.02)
     local depth=math.clamp(-d.pos.Z-base-math.clamp(v.Z,-24,24)*lead,18,88)
     local x=math.clamp(d.pos.X+math.clamp(v.X*(attack=="Throw" and .68 or .5),-8,8),-14,14)
@@ -4139,7 +5554,7 @@ local function resolve(self,roster,now,fail)
     sound:Play()
     if state.attack=="Smash" then self.course:smash(center,now) end
     for p,d in pairs(roster) do
-        if d.stage==self.stage and exposed(d,now) then
+        if d.level==self.level and d.stage==self.stage and exposed(d,now) then
             local delta=d.pos-center
             local x,z=math.abs(delta.X),math.abs(delta.Z)
             local hit
@@ -4153,15 +5568,15 @@ local function resolve(self,roster,now,fail)
             if hit then fail(p,cause[state.attack]) end
         end
     end
-    self.ready=now+(state.rage and .58 or .91)
+    self.ready=now+(state.rage and .58 or .91)*(self.level==2 and .7 or 1)
     state.phase,state.zoneZ="Recover",center.Z
     state.center,state.impact,state.focus=nil,nil,nil
 end
 function Hunt:step(now,dt,roster,fail)
     local state=self.state
-    local best,score,lead=nil,math.huge,-33
+    local best,score,lead=nil,math.huge,-33-self.depth
     for p,d in pairs(roster) do
-        if d.status=="Running" and d.pos then
+        if d.level==self.level and d.status=="Running" and not d.flight and d.pos then
             lead=math.min(lead,d.pos.Z)
             local s=self.samples[p]
             if not s or s.stage~=d.stage or now-s.time>.5 then
@@ -4185,7 +5600,7 @@ function Hunt:step(now,dt,roster,fail)
             local d=roster[best]
             if self.focus~=best then self.focus,self.noticed=best,now end
             state.rage=d.stage>=19
-            state.phase,state.pursuitCap,state.focus,state.zoneZ="Pursuit",170,d.pos,d.pos.Z
+            state.phase,state.pursuitCap,state.focus,state.zoneZ="Pursuit",self.level==2 and 215 or 170,d.pos,d.pos.Z
             if now-self.noticed>=(state.rage and .15 or .32) and math.abs(self.giant.patrolZ-d.pos.Z)<28 then
                 commit(self,best,d,now)
             end
@@ -4218,10 +5633,11 @@ local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local Http=game:GetService("HttpService")
 local P={}
+local levelCount=2
 local active={}
 local started=false
 local store
-local goals={"Reach stage 10","Clear the moving trains","Board the ferry"}
+local goals={"Reach stage 10","Reach stage 15","Board the ferry"}
 local function today() return math.floor(os.time()/86400) end
 local function best(a,b)
     if a==0 then return b end
@@ -4229,20 +5645,25 @@ local function best(a,b)
     return math.min(a,b)
 end
 local function empty()
-    return {xp=0,pb=0,pb23=0,feats={},days={},batches={}}
+    return {tokens=0,xp=0,pb=0,pb23=0,pb2=0,feats={},days={},batches={}}
 end
 local function valid(d)
     return type(d)=="table" and type(d.xp)=="number" and d.xp>=0
+        and (d.tokens==nil or (type(d.tokens)=="number" and d.tokens%1==0 and d.tokens>=0 and d.tokens<=levelCount))
         and type(d.pb)=="number" and d.pb>=0 and (d.pb23==nil or (type(d.pb23)=="number" and d.pb23>=0))
+        and (d.pb2==nil or (type(d.pb2)=="number" and d.pb2>=0))
         and type(d.feats)=="table"
         and type(d.days)=="table" and type(d.batches)=="table"
 end
 -- Batch IDs make retries idempotent. Merge concurrent sessions inside UpdateAsync.
 local function merge(base,delta)
     local result=empty()
+    -- One permanent token per sequential first clear. Concurrent saves can't double count.
+    result.tokens=math.max(base.tokens or 0,delta.tokens or 0)
     result.xp=base.xp+delta.xp
     result.pb=best(base.pb,delta.pb) -- retain the 20-stage record separately
     result.pb23=best(base.pb23 or 0,delta.pb23 or 0)
+    result.pb2=best(base.pb2 or 0,delta.pb2 or 0)
     result.feats=table.clone(base.feats)
     result.batches=table.clone(base.batches)
     for k in pairs(delta.feats) do result.feats[k]=true end
@@ -4329,10 +5750,12 @@ local function display(p,s)
     s.day=day
     p:SetAttribute("Daily",goals[1+day%3]..(d.days[tostring(day)] and " • Done" or " • +25 XP"))
     p:SetAttribute("Achievements",#badges>0 and table.concat(badges," / ") or "No badges yet")
+    p:SetAttribute("LevelTokens",d.tokens)
     p:SetAttribute("XP",d.xp)
     p:SetAttribute("RoundXP",s.round.xp)
     p:SetAttribute("RankLevel",1+math.floor(d.xp/100))
     p:SetAttribute("PersonalBest",d.pb23)
+    p:SetAttribute("PersonalBest2",d.pb2)
     p:SetAttribute("Title",titles)
     p:SetAttribute("Cosmetic",f.Perfect and "Keeper lantern + gold trail" or d.xp>=100 and "Tide trail" or "Trail at Lv 2")
     dress(p,s)
@@ -4344,6 +5767,20 @@ local function display(p,s)
     end
     if refresh then boards() end
 end
+function P.canPlay(p,index)
+    local s=active[p]
+    return s~=nil and type(index)=="number" and index%1==0 and index>=1
+        and index<=math.min(levelCount,s.view.tokens+1)
+end
+local flush
+function P.clear(p,index)
+    local s=active[p]
+    if not s or index~=s.view.tokens+1 or index>levelCount then return false end
+    s.queue.tokens=index
+    display(p,s)
+    if s.online then task.defer(flush,p,s,false) end
+    return true
+end
 function P.reset(p)
     local s=active[p]
     if s then
@@ -4351,7 +5788,7 @@ function P.reset(p)
         p:SetAttribute("RoundXP",0)
     end
 end
-function P.award(p,kind,n)
+function P.award(p,kind,n,level)
     local s=active[p]
     if not s then return end
     local r,q=s.round,s.queue
@@ -4367,7 +5804,7 @@ function P.award(p,kind,n)
         if r.win or not n or n<=0 then return end
         r.win=true
         xp=kind=="Perfect" and 100 or 60
-        q.pb23=best(q.pb23,n)
+        if level==2 then q.pb2=best(q.pb2,n) else q.pb23=best(q.pb23,n) end
         q.feats.Escape=true
         goal=2
     else return end
@@ -4381,14 +5818,17 @@ function P.award(p,kind,n)
     r.xp+=xp
     display(p,s)
 end
-local function flush(p,s,close)
+local function dirty(q)
+    return q.xp>0 or q.tokens>0
+end
+flush=function(p,s,close)
     if close then
         while s.loading or s.busy do task.wait(.1) end
     end
     if not s.online or s.busy then return end
     s.busy=true
     repeat
-        if not s.flight and s.queue.xp>0 then
+        if not s.flight and dirty(s.queue) then
             s.flight,s.queue=s.queue,empty()
             s.id=Http:GenerateGUID(false)
         end
@@ -4417,7 +5857,7 @@ local function flush(p,s,close)
         s.base,s.flight=d,nil
         p:SetAttribute("SaveMode","Online")
         display(p,s)
-    until not close or s.queue.xp==0
+    until not close or not dirty(s.queue)
     s.busy=false
 end
 local function join(p)
@@ -4426,22 +5866,10 @@ local function join(p)
     active[p]=s
     P.reset(p)
     display(p,s)
-    boards()
     p.CharacterAdded:Connect(function(c)
         c:WaitForChild("HumanoidRootPart",8)
         display(p,s)
     end)
-    for q,t in pairs(active) do
-        if q~=p then
-            task.spawn(function()
-                local ok,isFriend=pcall(function() return p:IsFriendsWith(q.UserId) end)
-                if ok and isFriend and active[p]==s and active[q]==t then
-                    s.friends[q],t.friends[p]=true,true
-                    boards()
-                end
-            end)
-        end
-    end
     p:SetAttribute("SaveMode","Session only")
     if not store or p.UserId<=0 then return end
     s.loading=true
@@ -4457,13 +5885,34 @@ local function join(p)
         display(p,s)
     end)
 end
+-- Avoid a burst of 4,950 friendship requests when a large lobby fills up.
+-- Only check players with a recorded time when someone opens the friends tab.
+function P.friends(p)
+    local s=active[p]
+    if not s or s.checking or os.clock()<(s.checkAfter or 0) then return end
+    s.checking=true
+    s.checkAfter=os.clock()+15
+    task.spawn(function()
+        for q,t in pairs(active) do
+            if active[p]~=s then return end
+            if q~=p and t.view.pb23>0 and s.friends[q]==nil then
+                local ok,isFriend=pcall(function() return p:IsFriendsWithAsync(q.UserId) end)
+                if ok and active[p]==s and active[q]==t then
+                    s.friends[q],t.friends[p]=isFriend,isFriend
+                end
+            end
+        end
+        s.checking=false
+        boards()
+    end)
+end
 local closing=0
 local function leave(p)
     local s=active[p]
     if not s then return end
     active[p]=nil
     for _,t in pairs(active) do t.friends[p]=nil end
-    boards()
+    if s.view.pb23>0 then boards() end
     closing+=1
     flush(p,s,true)
     closing-=1
@@ -4506,7 +5955,7 @@ return P
 			</Item>
 			<Item class="Script" referent="RBXCYBEROBBY6">
 				<Properties>
-					<ProtectedString name="Source"><![CDATA[-- Cyber Obby | one persistent shared course, independent race starts and retries
+					<ProtectedString name="Source"><![CDATA[-- Cyber Obby | two shared courses, independent race starts and retries
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local Run=game:GetService("RunService")
@@ -4557,7 +6006,10 @@ local function deckPart(name,size,pos,hex,solid)
     p.Parent=map
     return p
 end
-local checkpoints={}
+local levels={
+    {depth=0,stages=stages,checkpoints={},nearby={}},
+    {depth=3264,stages=stages.Forge,checkpoints={},nearby={}},
+}
 local groundRay=RaycastParams.new()
 groundRay.FilterType=Enum.RaycastFilterType.Include
 groundRay.FilterDescendantsInstances={map}
@@ -4572,12 +6024,15 @@ local function support(r,h)
         if hit and hit.Normal.Y>.65 then return hit.Instance end
     end
 end
-for i=1,#stages+1 do
-    local depth=(i-1)*96+5
+local flights=require(RS:WaitForChild("RiftFlight"))
+for id,level in ipairs(levels) do
+level.flights=id==1 and flights or flights.Forge
+for i=1,#stages+(flights[#stages] and 0 or 1) do
+    local depth=level.depth+(i-1)*96+5
     local finish=i>#stages
-    local tint=finish and "FFD163" or "55F7D2"
-    local deck=deckPart("Checkpoint"..i,V(26,2,12),V(0,-1,-depth),"203753",true)
-    checkpoints[i]=deck
+    local tint=(finish or id==2) and "FFD163" or "55F7D2"
+    local deck=deckPart((id==1 and "Checkpoint" or "ForgeCheckpoint")..i,V(26,2,12),V(0,-1,-depth),id==1 and "203753" or "513447",true)
+    level.checkpoints[i]=deck
     for _,side in ipairs({-1,1}) do
         deckPart("Rail",V(.25,.06,12),V(side*12.7,.04,-depth),tint,false)
         local arrow=deckPart("Forward",V(3,.06,.5),V(side*1.17,.04,-depth-3),tint,false)
@@ -4595,15 +6050,22 @@ for i=1,#stages+1 do
     label.Font,label.BackgroundTransparency,label.TextScaled=Enum.Font.GothamBlack,1,true
     label.Text=finish and "FINISH" or string.format("%02d",i)
 end
-local course=require(modules.Course).new(map)
-local hunt=require(modules.Hunt).new(map,course)
+level.course=require(modules.Course).new(map,level.depth)
+level.hunt=require(modules.Hunt).new(map,level.course,id,level.depth)
+end
 require(modules.Backdrop).build(map)
 local group="ObbyRunners"
 if not Physics:IsCollisionGroupRegistered(group) then Physics:RegisterCollisionGroup(group) end
 Physics:CollisionGroupSetCollidable(group,group,false)
 Progress.start()
 local roster,queue={},{}
-local launch,raceId,slot=0,0,0
+local launch,raceId=0,0
+local occupied={}
+local function selectCourse(p,d,id)
+    d.level,d.depth,d.track=id,levels[id].depth,levels[id]
+    attr(p,"CourseId",id)
+    attr(p,"CourseDepth",d.depth)
+end
 local function avatar(p)
     local c=p.Character
     local h=c and c:FindFirstChildOfClass("Humanoid")
@@ -4618,14 +6080,13 @@ local function status(p,d,value)
 end
 local function setStage(p,d,index)
     d.stage=index
-    attr(p,"StageName",stages[index][1])
-    attr(p,"StageObjective",stages[index][2])
+    attr(p,"StageName",d.track.stages[index][1])
+    attr(p,"StageObjective",d.track.stages[index][2])
     attr(p,"Stage",index)
 end
-local flights=require(RS:WaitForChild("RiftFlight"))
 local thrust=create("RemoteEvent","RiftThrust",RS)
-local function entryGate(stage,rule)
-    local center=CF.new(0,7,1-stage*96)
+local function entryGate(stage,rule,id)
+    local center=CF.new(0,7,-levels[id].depth-rule.portalDepth)
     for i=0,31 do
         local a=i*math.pi/16
         local p=deckPart("RiftPortal",V(2.94,.6,.7),V(),i%4==0 and "FFF2FF" or rule.accent,false)
@@ -4633,6 +6094,8 @@ local function entryGate(stage,rule)
         p.CFrame=center*CF.new(14.1*math.cos(a),8.6*math.sin(a),0)*CF.Angles(0,0,math.atan2(8.6*math.cos(a),-14.1*math.sin(a)))
     end
     local veil=deckPart("Launch",V(.22,16.9,28),center.Position,rule.accent,false)
+    veil:SetAttribute("CourseId",id)
+    veil:SetAttribute("FlightStage",stage)
     veil.Shape=Enum.PartType.Cylinder
     veil.CFrame=center*CF.Angles(0,math.pi/2,0)
     veil.Transparency=.72
@@ -4649,7 +6112,22 @@ local function entryGate(stage,rule)
     text.TextStrokeTransparency=.2
     text.Text=rule.title.."  •  "..rule.duration.."s"
 end
-for stage,rule in flights do entryGate(stage,rule) end
+for id,level in ipairs(levels) do
+    for i=1,#stages do
+        if level.flights[i] then entryGate(i,level.flights[i],id) end
+    end
+end
+-- Warm only server-selected destinations. Never stall the queue or heartbeat
+-- on a client download. Streaming integrity covers a late or incomplete fetch.
+local function warmDestination(p,pos)
+    if not workspace.StreamingEnabled then return end
+    task.spawn(function()
+        if p.Parent==Players then
+            local ok,err=pcall(p.RequestStreamAroundAsync,p,pos,4)
+            if not ok and p.Parent==Players then warn("Course prefetch failed",err) end
+        end
+    end)
+end
 local function endFlight(p,d)
     if not d.flight then return end
     d.flight=nil
@@ -4659,15 +6137,15 @@ local function endFlight(p,d)
     if root then root.Anchored=false end
 end
 local function launchFlight(p,d,r,now,retry)
-    local flight=flights[d.stage]
+    local flight=d.track.flights[d.stage]
     local resume=retry and d.flight and d.flight.x>=flight.relay
     local f=flight.new(0,resume)
     attr(p,"FlightRelay",resume==true)
     d.flight=f
     r.Anchored=true
     r.AssemblyLinearVelocity=Vector3.zero
-    r.CFrame=CF.new(0,400,-1920)
-    d.pos=V(0,4,-d.stage*96)
+    r.CFrame=CF.new(0,400,-1920-d.depth)
+    d.pos=V(0,4,-d.depth-d.stage*96)
     attr(p,"FlightRetry",retry)
     attr(p,"FlightStart",0)
     if retry then
@@ -4696,12 +6174,12 @@ local function place(p,d,index,offset)
     local r,h=avatar(p)
     if not r then return end
     h.WalkSpeed=RUN_SPEED
-    local pos=index and V(offset or 0,4,-((index-1)*96+5)) or Lobby.spawn(d.slot)
+    local pos=index and V(offset or 0,4,-d.depth-((index-1)*96+5)) or Lobby.spawn(d.slot)
     r.Anchored=false
     r.AssemblyLinearVelocity,r.AssemblyAngularVelocity=Vector3.zero,Vector3.zero
     r.CFrame=CF.new(pos)
     h.UseJumpPower,h.JumpPower=true,50
-    d.pos,d.budget,d.shield=pos,10,clock()+3
+    d.pos,d.budget,d.shield=pos,10,clock()+(d.level==2 and 1.3 or 3)
     d.wall=nil
 end
 local function depart(d)
@@ -4734,7 +6212,11 @@ local function fail(p,cause)
     root.Anchored=true
     root.AssemblyLinearVelocity,root.AssemblyAngularVelocity=Vector3.zero,Vector3.zero
     status(p,d,"Respawning")
-    impact:FireAllClients(p,p.Character,cause,reactionTime)
+    for viewer,other in pairs(roster) do
+        if viewer==p or (other.race and other.level==d.level and not other.flight and math.abs(other.stage-d.stage)<=2) then
+            impact:FireClient(viewer,p,p.Character,cause,reactionTime)
+        end
+    end
     task.delay(reactionTime,function()
         if roster[p]~=d or d.status~="Respawning" or avatar(p)~=root then return end
         place(p,d,d.stage)
@@ -4748,7 +6230,13 @@ local function refreshQueue()
     if #queue==0 then launch=0 elseif launch==0 then launch=clock()+6 end
     attr(board,"LaunchAt",launch)
     attr(board,"QueueCount",#queue)
-    for i,p in ipairs(queue) do attr(p,"QueuePosition",i) end
+    local counts={0,0}
+    for _,p in ipairs(queue) do
+        local id=roster[p].level
+        counts[id]+=1
+        attr(p,"QueuePosition",counts[id])
+    end
+    for i,n in ipairs(counts) do attr(board,"Waiting"..i,n) end
 end
 local function unqueue(p)
     local i=table.find(queue,p)
@@ -4756,9 +6244,12 @@ local function unqueue(p)
 end
 local function join(p)
     if roster[p] then return end
-    slot+=1
+    local slot=1
+    while occupied[slot] do slot+=1 end
+    occupied[slot]=true
     local d={slot=slot,stage=1,ready={},last=0,shield=0}
     roster[p]=d
+    selectCourse(p,d,1)
     setStage(p,d,1)
     status(p,d,"Staging")
     local function onAvatar(c)
@@ -4775,7 +6266,7 @@ local function join(p)
         end)
         -- CharacterAdded can precede Roblox's final placement on LobbySpawn.
         -- Do not resume course checks until that placement has completed.
-        if d.status=="Respawning" then
+        if d.status~="Running" then
             local deadline=clock()+3
             repeat
                 Run.Heartbeat:Wait()
@@ -4798,22 +6289,10 @@ end
 Players.PlayerAdded:Connect(join)
 Players.PlayerRemoving:Connect(function(p)
     unqueue(p)
-    if roster[p] then depart(roster[p]) roster[p]=nil end
+    if roster[p] then occupied[roster[p].slot]=nil depart(roster[p]) roster[p]=nil end
 end)
 for _,p in ipairs(Players:GetPlayers()) do join(p) end
-local function launchWave(now)
-    local wave={}
-    for i=1,math.min(#queue,8) do
-        local p=table.remove(queue,1)
-        local d=roster[p]
-        if d and d.status=="Queued" then
-            local r=avatar(p)
-            if r and Lobby.contains(r.Position) then table.insert(wave,p)
-            else returnToLobby(p,d) end
-        end
-    end
-    launch=0
-    refreshQueue()
+local function startRace(now,wave)
     if #wave==0 then return end
     raceId+=1
     local race={members={},finished=0}
@@ -4836,7 +6315,27 @@ local function launchWave(now)
         status(p,d,"Running")
     end
 end
-local function handle(p,key)
+-- Share the countdown but keep rankings and overflow waves per course.
+local function launchWave(now)
+    local waves={{},{}}
+    local pending={}
+    for _,p in ipairs(queue) do
+        local d=roster[p]
+        if d and d.status=="Queued" then
+            local wave=waves[d.level]
+            local r=avatar(p)
+            if not r or not Lobby.contains(r.Position) or not Progress.canPlay(p,d.level) then
+                returnToLobby(p,d)
+            elseif #wave<8 then table.insert(wave,p)
+            else table.insert(pending,p) end
+        end
+    end
+    queue=pending
+    launch=#queue>0 and now+1.5 or 0
+    refreshQueue()
+    for _,wave in ipairs(waves) do startRace(now,wave) end
+end
+local function handle(p,key,id)
     local d=roster[p]
     local now=clock()
     if not d or type(key)~="string" or now-d.last<.09 then return end
@@ -4844,15 +6343,23 @@ local function handle(p,key)
     local r,h=avatar(p)
     if key=="Play" and (d.status=="Staging" or d.status=="Escaped") then
         if not r or not Lobby.contains(r.Position) then return end
+        if not Progress.canPlay(p,id) then return end
+        selectCourse(p,d,id)
+        if now>=(d.nextWarm or 0) then
+            d.nextWarm=now+4
+            warmDestination(p,d.track.checkpoints[1].Position)
+        end
         table.insert(queue,p)
         status(p,d,"Queued")
         refreshQueue()
+    elseif key=="Friends" and not d.race then
+        Progress.friends(p)
     elseif key=="Unready" and d.status=="Queued" then
         unqueue(p)
         status(p,d,"Staging")
     elseif key=="LeaveLevel" and d.race then
         returnToLobby(p,d)
-    elseif key=="WallKick" and r and d.status=="Running" and d.stage==9 then
+    elseif key=="WallKick" and r and d.status=="Running" and d.stage==9 and d.level==1 then
         local v=r.Position
         local depth=-v.Z-8*96
         if depth<12 or depth>94 or math.abs(v.X)<6.4 or math.abs(v.X)>9.2
@@ -4869,13 +6376,16 @@ action.OnServerEvent:Connect(handle)
 -- Studio-only checkpoint testing. Never register the remote in a live server.
 if Run:IsStudio() then
     local selectStage=create("RemoteEvent","StudioStage",RS)
-    selectStage.OnServerEvent:Connect(function(p,index,rocket)
+    selectStage.OnServerEvent:Connect(function(p,index,rocket,id)
         local d=roster[p]
         if not d or type(index)~="number" or index%1~=0 or index<1 or index>#stages then return end
+        id=id or 1
+        if id~=1 and id~=2 then return end
         if rocket~=nil and (rocket~=true or not flights[index]) then return end
         local now=clock()
         local root=avatar(p)
         if not root or now<(d.nextSkip or 0) or d.status=="Respawning" then return end
+        selectCourse(p,d,id)
         d.nextSkip=now+.16
         unqueue(p)
         depart(d)
@@ -4898,13 +6408,6 @@ if Run:IsStudio() then
         if rocket then launchFlight(p,d,root,now,false) end
     end)
 end
-local portal=lobby:FindFirstChild("JoinRun",true)
-if portal then
-    portal.Triggered:Connect(function(p)
-        local r=avatar(p)
-        if r and (r.Position-portal.Parent.Position).Magnitude<=12 then handle(p,"Play") end
-    end)
-end
 local function finish(p,d,now)
     local elapsed=now-d.start
     local race=d.race
@@ -4912,7 +6415,12 @@ local function finish(p,d,now)
     attr(p,"RacePlace",race.finished)
     attr(p,"Time",elapsed)
     attr(p,"Medal",d.deaths==0 and "Flawless" or "Escaped")
-    if not d.race.practice then Progress.award(p,d.deaths==0 and "Perfect" or "Escape",elapsed) end
+    local earned=false
+    if not race.practice and d.stage==#stages then
+        earned=Progress.clear(p,d.level)
+        Progress.award(p,d.deaths==0 and "Perfect" or "Escape",elapsed,d.level)
+    end
+    attr(p,"EarnedToken",earned)
     depart(d)
     status(p,d,"Escaped")
     place(p,d)
@@ -4928,11 +6436,21 @@ local function observe(p,d,now,dt)
             return
         end
         if now>f.expire then f.input=Vector2.zero end
-        local state=flights[d.stage].advance(f,now)
+        local route=d.track.flights[d.stage]
+        local state=route.advance(f,now)
+        if not f.warmed and not state and f.x>=route.distance(route.duration-4) then
+            f.warmed=true
+            local deck=d.track.checkpoints[d.stage+1]
+            warmDestination(p,deck and deck.Position or Lobby.spawn(d.slot))
+        end
         if state=="crash" then
             f.crashAt=now+reactionTime
             impact:FireClient(p,p,p.Character,"Rocket",reactionTime)
         elseif state=="clear" then
+            if d.stage==#stages then
+                finish(p,d,now)
+                return
+            end
             local nextStage=d.stage+1
             setStage(p,d,nextStage)
             place(p,d,nextStage)
@@ -4951,34 +6469,34 @@ local function observe(p,d,now,dt)
         place(p,d,d.stage)
         return
     end
-    if v.Y< -4 or math.abs(v.X)>26 or v.Z>2 then fail(p,"Missed jump") return end
+    if v.Y< -4 or math.abs(v.X)>26 or v.Z+d.depth>2 then fail(p,"Missed jump") return end
     local distance=V(v.X-d.pos.X,0,v.Z-d.pos.Z).Magnitude
     local allowed=RUN_SPEED+15
     d.budget=math.min(13,d.budget+allowed*dt)
-    if distance>d.budget or v.Y>27 or -v.Z>d.stage*96+14 then
+    if distance>d.budget or v.Y>27 or -v.Z-d.depth>d.stage*96+14 then
         r.CFrame=CF.new(d.pos)*r.CFrame.Rotation
         r.AssemblyLinearVelocity=Vector3.zero
         return
     end
     d.budget-=distance
-    if -v.Z<(d.stage-1)*96-2 then
+    if -v.Z-d.depth<(d.stage-1)*96-2 then
         place(p,d,d.stage)
         return
     end
-    local hit=course:contact(r,h,now,ground)
+    local hit=d.track.course:contact(r,h,now,ground)
     if hit then fail(p,hit) return end
     d.pos=r.Position
-    local depth=-d.pos.Z-d.stage*96
+    local depth=-d.pos.Z-d.depth-d.stage*96
     -- The launch plane spans the last jump, including high or diagonal approaches.
-    if flights[d.stage] and depth>=-1 and v.Y>=0 and v.Y<=18 and math.abs(v.X)<=14 then
+    if d.track.flights[d.stage] and -v.Z-d.depth>=d.track.flights[d.stage].portalDepth and v.Y>=0 and v.Y<=18 and math.abs(v.X)<=14 then
         launchFlight(p,d,r,now,false)
         return
     end
     -- A runner must actually land on the next permanent pad. Jumping over
     -- one cannot credit the next stage or board the ferry.
     if depth>=-.8 and depth<=10.9 and math.abs(d.pos.X)<=13 and d.pos.Y>0 and d.pos.Y<8
-        and ground==checkpoints[d.stage+1] and r.AssemblyLinearVelocity.Y<8 then
-        if flights[d.stage] then place(p,d,d.stage)
+        and ground==d.track.checkpoints[d.stage+1] and r.AssemblyLinearVelocity.Y<8 then
+        if d.track.flights[d.stage] then place(p,d,d.stage)
         elseif d.stage==#stages then finish(p,d,now)
         else
             setStage(p,d,d.stage+1)
@@ -4993,8 +6511,22 @@ end
 local nextRank=0
 Run.Heartbeat:Connect(function(dt)
     local now=clock()
-    course:step(now,dt)
+
     if launch>0 and now>=launch then launchWave(now) end
+    -- Only replicate obstacle motion near a runner. Keep one section behind and two ahead.
+    for _,level in ipairs(levels) do
+        level.active=false
+        table.clear(level.nearby)
+    end
+    for _,d in pairs(roster) do
+        if d.race and not d.flight then
+            d.track.active=true
+            for i=d.stage-1,d.stage+2 do d.track.nearby[i]=true end
+        end
+    end
+    for _,level in ipairs(levels) do
+        if level.active then level.course:step(now,dt,level.nearby) end
+    end
     local refresh=now>=nextRank
     for p,d in pairs(roster) do
         if d.status=="Running" then observe(p,d,now,dt)
@@ -5003,7 +6535,9 @@ Run.Heartbeat:Connect(function(dt)
             if r and not Lobby.contains(r.Position) then place(p,d) end
         end
     end
-    hunt:step(now,dt,roster,fail)
+    for _,level in ipairs(levels) do
+        if level.active then level.hunt:step(now,dt,roster,fail) end
+    end
     if refresh then
         nextRank=now+.2
         for p,d in pairs(roster) do
@@ -5060,7 +6594,36 @@ local Stages={
     {"Rift Siege","Dodge the giant. Jump into the purple portal."},
     {"Fault Line","Zigzag quickly. Gold steps collapse."},
     {"Laser Locks","Jump through each gap as the laser moves away."},
-    {"Last Ferry","Switch lanes, dodge the giant and reach gold."}
+    {"Last Stand","Switch lanes and dodge the giant."},
+    {"Switchback","Jump the lasers. Catch the moving decks."},
+    {"Eclipse Break","Enter the gold portal. Finish the flight to escape."}
+}
+Stages.Forge={
+    {"Razor Ridge","Jump late across the copper switchbacks."},
+    {"Piston Row","Jump when the sliding plates line up."},
+    {"Redline","Jump the molten seams between the steps."},
+    {"Loose Rivets","Purple tiles fall. Keep moving."},
+    {"Blast Door","Dodge the stomp and reach the launch ring."},
+    {"Hammer House","Wait for the suspended hammers to rise."},
+    {"Kiln Belts","Steer against the belts before takeoff."},
+    {"Quench","Leap over the giant's sweep while changing lanes."},
+    {"Spark Mill","Jump the twin arms and land on the thin plates."},
+    {"Blast Bellows","Cross the press when its teeth open."},
+    {"Split Furnace","Pick a solid side. Flashing tiles vanish."},
+    {"Hot Press","Watch the side rams before landing."},
+    {"Fracture","Escape the smash. Cross to the next gold lane."},
+    {"Flux","Launch off purple tiles onto sliding ones."},
+    {"Turbine Shaft","Leap the rotors. Wait for the hammer."},
+    {"Foundry Rain","Dodge the crate. Jump red seams on the split bridge."},
+    {"Pendulum Pit","Cross behind each swinging wrecking ball."},
+    {"Arc Weld","Leap the heat seams and the rotating arms."},
+    {"Aftershock","Keep moving through feints and collapsing decks."},
+    {"Arc Loom","Evade the giant, then time the final rotor."},
+    {"Chain Drive","Counter the belts. Catch the moving plates."},
+    {"Pressure Lock","Time the hammer, then jump the molten gap."},
+    {"Iron Will","Switch routes to avoid the giant and the swinging anvils."},
+    {"Solar Flare","Jump the seams. Dodge the last hammer."},
+    {"Corona Collapse","Enter the ring. Escape the collapsing core."},
 }
 return Stages
 ]]></ProtectedString>
