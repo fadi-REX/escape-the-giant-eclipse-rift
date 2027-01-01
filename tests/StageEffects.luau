@@ -45,14 +45,20 @@ for id=1,2 do
     assert(pl:GetAttribute("Stage")==25 and pl:GetAttribute("Practice"))
     pl:SetAttribute("Status","Escaped")
     task.wait(.38)
-    local movie=assert(gui:FindFirstChild("LastDeparture"))
-    local badge=(id==1 and "CYBER OBBY" or "SOLAR FORGE").."   /   25 OF 25"
-    local found=false
-    for _,label in movie:GetChildren() do
-        if label:IsA("TextLabel") and label.Text==badge then found=true end
+    local movie=assert(gui:FindFirstChild("RiftVictory"))
+    assert(movie:FindFirstChild("Skip") and pl:GetAttribute("FerryFilm"))
+    task.wait(7.7)
+    local badge=id==1 and "C Y B E R   O B B Y" or "S O L A R   F O R G E"
+    local title,course=false,false
+    for _,label in movie:GetDescendants() do
+        if label:IsA("TextLabel") and label.Visible then
+            if label.Text==badge then course=true end
+            if label.Text=="YOU ESCAPED" then title=true end
+            assert(label.Text~="NEXT LEVEL UNLOCKED","Practice unlocked a course")
+        end
     end
-    assert(found)
-    task.wait(5.9)
+    assert(course and title,"Missing title or wrong level")
+    task.wait(2.6)
     assert(not movie.Parent and not pl:GetAttribute("FerryFilm"))
     pl:SetAttribute("Status","Running")
 end

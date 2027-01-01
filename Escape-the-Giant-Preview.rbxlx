@@ -832,6 +832,430 @@ gcLgc4RKxr21zq2UlJSM]]></BinaryString>
 				<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 				<UniqueId name="UniqueId">003e3ae0b8edc5f60b3d5b9600000cab</UniqueId>
 			</Properties>
+<Item class="LocalScript" referent="RBX33E115430AF35319AE32CE54C283E458"><Properties><string name="Name">RocketHangar</string><ProtectedString name="Source"><![CDATA[-- Free cosmetic preview and session equipment. Only the server accepts selections.
+local run=game:GetService("RunService")
+
+local rs=game:GetService("ReplicatedStorage")
+local modules=rs:WaitForChild("RiftSkins")
+local Skins=require(modules:WaitForChild("RocketSkins"))
+local player=game:GetService("Players").LocalPlayer
+local V,CF,hex=Vector3.new,CFrame.new,Color3.fromHex
+local scale,ud=UDim2.fromScale,UDim2.new
+local function obj(kind,parent,name)
+    local f=Instance.new(kind)
+    f.Name=name
+    f.Parent=parent
+    return f
+end
+local gui=obj("ScreenGui",player:WaitForChild("PlayerGui"),"RiftHangar")
+gui.ResetOnSpawn=false
+gui.Enabled=false
+gui.DisplayOrder=40
+gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+local function rect(f,x,y,w,h)
+    f.Position=ud(.5,x,.5,y)
+    f.Size=ud(0,w,0,h)
+    f.AnchorPoint=Vector2.new(.5,.5)
+end
+local function panel(kind,parent,name,bg)
+    local f=obj(kind,parent,name)
+    f.BorderSizePixel=0
+    f.BackgroundColor3=hex(bg)
+    return f
+end
+local function word(parent,kind,name,caption,cap,col,callback)
+    local t=panel(kind,parent,name,"263554")
+    t.Text=caption
+    t.Font=Enum.Font.GothamBold
+    t.TextScaled=true
+    t.TextColor3=hex(col)
+    obj("UITextSizeConstraint",t,"Limit").MaxTextSize=cap
+    if callback then
+        obj("UICorner",t,"Corner").CornerRadius=UDim.new(0,11)
+        t.Activated:Connect(callback)
+    else
+        t.BackgroundTransparency=1
+    end
+    return t
+end
+
+local deck=panel("Frame",gui,"Hangar","0D1429")
+deck.Size=scale(1,1)
+local matte=panel("Frame",deck,"Matte","0D1429")
+matte.Size=ud(1,400,1,400)
+matte.Position=ud(0,-200,0,-200)
+deck.Visible=true
+local display=panel("ViewportFrame",deck,"Turntable","0D1429")
+display.Ambient=hex("969FBF")
+display.LightColor=hex("FFF8EA")
+display.LightDirection=V(-.5,-1,-.4)
+local camera=obj("Camera",display,"HangarCam")
+camera.FieldOfView=34
+display.CurrentCamera=camera
+local ship
+local id,chosen=1,{}
+local angle,spin,elapsed=.82,not game:GetService("GuiService").ReducedMotionEnabled,0
+local title=word(deck,"TextLabel","Name","",32,"FFFFFF")
+local note=word(deck,"TextLabel","Rank","",14,"7DE5FF")
+local previous,nextSkin,paint,launch,turn,back
+local function update()
+    local name,accent=Skins.info(id)
+    title.Text=string.upper(name)
+    note.Text=string.format("RIFT HANGAR     /     %02d OF 09",id)
+    note.TextColor3=hex(accent)
+    launch.BackgroundColor3=hex(accent)
+    launch.Text=(player:GetAttribute("EquippedRocket")==id and player:GetAttribute("RocketGlow")== (chosen[id] or 1)) and "EQUIPPED" or "EQUIP"
+    local tint=chosen[id] or 1
+    paint.Text="Glow  •  "..Skins.colors[tint]
+    assert(ship:equip(id,tint))
+end
+local function selectBy(delta)
+    id=(id-1+delta)%Skins.count+1
+    angle=.82
+    if ship then ship:move(CFrame.Angles(0,-angle,0)) end
+    update()
+end
+previous=word(deck,"TextButton","Previous","‹",36,"FFFFFF",function() selectBy(-1) end)
+nextSkin=word(deck,"TextButton","Next","›",36,"FFFFFF",function() selectBy(1) end)
+paint=word(deck,"TextButton","Glow","",15,"FFFFFF",function()
+    chosen[id]=(chosen[id] or 1)%#Skins.colors+1
+    update()
+end)
+turn=word(deck,"TextButton","Turn","Pause spin",14,"FFFFFF",function()
+    spin=not spin
+    turn.Text=spin and "Pause spin" or "Spin"
+end)
+
+local function close()
+    player:SetAttribute("HangarOpen",false)
+end
+local function equip()
+    if not gui.Enabled then return end
+    rs.Action:FireServer("EquipRocket",id,chosen[id] or 1)
+end
+launch=word(deck,"TextButton","Equip","EQUIP",17,"0C1726",equip)
+back=word(deck,"TextButton","Back","Close",15,"FFFFFF",close)
+local comet=word(deck,"TextButton","Default","Original",13,"FFFFFF",function()
+    if gui.Enabled then rs.Action:FireServer("EquipRocket",0,1) end
+end)
+turn.Text=spin and "Pause spin" or "Spin"
+local function layout()
+    local area=gui.AbsoluteSize
+    local w,h=math.max(240,area.X),math.clamp(area.Y,210,840)
+    local width=math.min(920,w-18)
+    local half=width/2
+    local compact=h<370
+    local top=compact and 52 or 74
+    local bottom=compact and 52 or 74
+    local size=math.min(h-top-bottom,width-70)
+    rect(note,0,-h/2+(compact and 10 or 18),width-12,17)
+    rect(title,0,-h/2+(compact and 35 or 46),width-12,compact and 28 or 36)
+    rect(display,0,0,math.min(w,size*1.65),size)
+    rect(previous,-half+24,0,46,54)
+    rect(nextSkin,half-24,0,46,54)
+    local y=h/2-bottom/2
+    rect(paint,-width*.323,y,width*.354-5,44)
+    rect(turn,.001*width,y,width*.294-5,44)
+    rect(launch,width*.325,y,width*.35-5,44)
+    rect(back,half-32,-h/2+26,64,42)
+    rect(comet,-half+33,-h/2+26,66,42)
+    rect(title,0,-h/2+(compact and 34 or 46),width-147,compact and 26 or 34)
+    rect(note,0,-h/2+(compact and 10 or 18),width-147,16)
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+layout()
+camera.CFrame=CFrame.lookAt(V(0,9.3,11.3),V(0,.35,0))
+local function refresh()
+    local open=player:GetAttribute("HangarOpen") and player:GetAttribute("InLobby")
+        and not player:GetAttribute("InParty") and not player:GetAttribute("FerryFilm")
+    if not open then
+        gui.Enabled=false
+        if ship then ship:destroy() ship=nil end
+        return
+    end
+    if not ship then
+        ship=Skins.new(display)
+        id=math.max(1,player:GetAttribute("EquippedRocket") or 1)
+        if player:GetAttribute("EquippedRocket")==id then chosen[id]=player:GetAttribute("RocketGlow") or 1 end
+        angle=.82
+    end
+    gui.Enabled=true
+    update()
+    ship:move(CFrame.Angles(0,-angle,0))
+end
+for _,k in {"InParty","InLobby","FerryFilm","HangarOpen","EquippedRocket","RocketGlow"} do
+    player:GetAttributeChangedSignal(k):Connect(function()
+        if k~="HangarOpen" and (not player:GetAttribute("InLobby") or player:GetAttribute("InParty") or player:GetAttribute("FerryFilm")) then close() end
+        refresh()
+    end)
+end
+game:GetService("UserInputService").InputBegan:Connect(function(key,used)
+    if not gui.Enabled or used then return end
+    local k=key.KeyCode
+    if k==Enum.KeyCode.Left then selectBy(-1)
+    elseif k==Enum.KeyCode.Right then selectBy(1)
+    elseif k==Enum.KeyCode.ButtonB then close() end
+end)
+run.Heartbeat:Connect(function(dt)
+    if not ship or not spin then return end
+    elapsed+=dt
+    if elapsed>=1/30 then
+        angle+=math.min(elapsed,.1)*.52
+        ship:move(CFrame.Angles(0,-angle,0))
+        elapsed=0
+    end
+end)
+refresh()
+]]></ProtectedString></Properties></Item>
+
+<Item class="LocalScript" referent="RBX74D00B76FD3056128D4135878A577D36"><Properties><string name="Name">PartyPanel</string><ProtectedString name="Source"><![CDATA[-- StarterPlayerScripts / PartyPanel. The server owns the roster, clock and level access.
+local player=game:GetService("Players").LocalPlayer
+local remote=game:GetService("ReplicatedStorage"):WaitForChild("RiftParty")
+local gui=Instance.new("ScreenGui")
+gui.Name="RiftPartyPanel"
+gui.ResetOnSpawn=false
+gui.DisplayOrder=45
+gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+gui.Parent=player:WaitForChild("PlayerGui")
+local rgb=Color3.fromHex
+local accents={"4AE5F8","7B9CFF","CF99FF","FFA76C","50E6BD"}
+local ink,white,dim,slate="10172C","F5F9FF","B8C6E3","212F4E"
+local function frame(parent,kind,name,color,radius)
+    local f=Instance.new(kind)
+    f.Name=name
+    f.BorderSizePixel=0
+    f.BackgroundColor3=rgb(color)
+    if radius then
+        local c=Instance.new("UICorner")
+        c.CornerRadius=UDim.new(0,radius)
+        c.Parent=f
+    end
+    f.Parent=parent
+    return f
+end
+local function label(parent,text,size,color,left)
+    local t=Instance.new("TextLabel")
+    t.BackgroundTransparency=1
+    t.Size=UDim2.new(1,-10,1,0)
+    t.Position=UDim2.fromOffset(5,0)
+    t.Font=Enum.Font.GothamBold
+    t.TextScaled=true
+    t.Text=text
+    t.TextColor3=rgb(color)
+    if left then t.TextXAlignment=Enum.TextXAlignment.Left end
+    local max=Instance.new("UITextSizeConstraint")
+    max.MaxTextSize=size
+    max.Parent=t
+    t.Parent=parent
+    return t
+end
+local function box(f,x,y,w,h)
+    f.Position=UDim2.fromOffset(x,y)
+    f.Size=UDim2.fromOffset(w,h)
+end
+local state={id=0}
+local collapsed=false
+local function send(verb,value)
+    if state.id>0 then remote:FireServer(verb,state.id,verb=="ready" and state.selection or state.version,value) end
+end
+local function button(parent,name,fn)
+    local b=frame(parent,"TextButton",name,slate,9)
+    b.Text=""
+    b.Activated:Connect(fn)
+    return b
+end
+local panel=frame(gui,"Frame","Group",ink,16)
+panel.AnchorPoint=Vector2.new(.5,.5)
+panel.Visible=false
+local title=label(panel,"",20,white,true)
+local visibility
+local hide=button(panel,"Minimize",function() collapsed=true visibility() end)
+local hideText=label(hide,"HIDE",13,white)
+local body=frame(panel,"ScrollingFrame","Levels",ink)
+body.ScrollBarThickness=4
+body.ScrollingDirection=Enum.ScrollingDirection.Y
+body.ScrollBarImageColor3=rgb(dim)
+local slots={}
+for i=1,4 do
+    local f=frame(body,"Frame","Seat"..i,slate,8)
+    local name=label(f,"",15,white,true)
+    name.TextScaled=false
+    name.TextSize=14
+    name.TextTruncate=Enum.TextTruncate.AtEnd
+    local tag=label(f,"",11,dim)
+    slots[i]={f,name,tag}
+end
+local levels={}
+for i,name in ipairs({"CYBER OBBY","SOLAR FORGE"}) do
+    local n=i
+    local b=button(body,"Level"..n,function()
+        if state.host and not state.deadline and (n==1 or state.canForge) then send("choose",n) end
+    end)
+    local heading=label(b,"0"..i.."   "..name,18,white)
+    heading.Size=UDim2.new(1,-8,0,26)
+    heading.Position=UDim2.fromOffset(4,6)
+    local info=label(b,"",13,dim)
+    info.Position=UDim2.fromOffset(4,33)
+    info.Size=UDim2.new(1,-8,0,20)
+    levels[n]={b,heading,info}
+end
+local nextLabel=label(body,"UPCOMING LEVELS",12,dim,true)
+local locked={}
+for n=3,12 do
+    local f=frame(body,"Frame","Closed"..n,"1A243F",8)
+    local num=label(f,string.format("%02d",n),15,dim)
+    num.Name="Number"
+    num.Size=UDim2.new(1,-10,0,19)
+    num.Position=UDim2.fromOffset(5,4)
+    local soon=label(f,"COMING SOON",11,dim)
+    soon.Name="Status"
+    soon.Position=UDim2.fromOffset(3,24)
+    soon.Size=UDim2.new(1,-6,0,16)
+    locked[n]=f
+end
+local hint=label(panel,"",14,dim)
+local exit=button(panel,"Leave",function() send("leave") end)
+label(exit,"LEAVE",15,"FFBCBF")
+local go=button(panel,"Action",function()
+    if state.deadline then send("cancel")
+    elseif state.host then send("start")
+    else send("ready",not state.ready) end
+end)
+local goText=label(go,"",16,ink)
+local reopen=button(gui,"ShowGroup",function() collapsed=false visibility() end)
+reopen.AnchorPoint=Vector2.new(.5,0)
+reopen.Position=UDim2.new(.5,0,0,6)
+reopen.Size=UDim2.fromOffset(220,44)
+reopen.Visible=false
+local pill=label(reopen,"",15,white)
+local toast=frame(gui,"Frame","Notice","3B253C",10)
+toast.AnchorPoint=Vector2.new(.5,0)
+toast.Position=UDim2.new(.5,0,0,3)
+toast.Size=UDim2.new(.92,0,0,42)
+toast.Visible=false
+local message=label(toast,"",15,"FFD4BA")
+local function layout()
+    local size=gui.AbsoluteSize
+    local w=math.min(590,math.max(200,size.X-18))
+    local h=math.min(440,math.max(215,size.Y-12))
+    local m=12
+    local content=w-2*m-6
+    local half=math.floor((content-6)/2)
+    box(panel,size.X/2,size.Y/2,w,h)
+    box(title,m,5,w-105,40)
+    box(hide,w-84,5,72,40)
+    box(body,m,51,w-2*m,h-141)
+    local short=h<419 and content>=465
+    local seat=short and math.floor((content-18)/4) or half
+    local columns=short and 4 or 2
+    for i,slot in ipairs(slots) do
+        box(slot[1],((i-1)%columns)*(seat+6),math.floor((i-1)/columns)*38,seat,33)
+        box(slot[2],6,0,seat-64,33)
+        box(slot[3],seat-57,0,53,33)
+    end
+    local y=short and 39 or 81
+    for i,item in ipairs(levels) do box(item[1],(i-1)*(half+6),y,half,60) end
+    box(nextLabel,0,y+63,content,21)
+    local cell=math.floor((content-24)/5)
+    local narrow=cell<85
+    local row=short and 28 or narrow and 61 or 49
+    local start=y+(short and 85 or 94)
+    for n=3,12 do
+        local f=locked[n]
+        box(f,((n-3)%5)*(cell+6),start+math.floor((n-3)/5)*row,cell,row-5)
+        f.Number.Visible=not short
+        local text=f.Status
+        text.Text=short and string.format("%02d  Coming soon",n) or narrow and "COMING\nSOON" or "COMING SOON"
+        box(text,3,short and 0 or 24,cell-6,short and row-5 or row-33)
+    end
+    body.CanvasSize=UDim2.fromOffset(0,start+row*2-5)
+    box(hint,m,h-85,w-2*m,24)
+    box(exit,m,h-56,math.floor(w*.28),44)
+    box(go,m+math.floor(w*.28)+8,h-56,w-2*m-math.floor(w*.28)-8,44)
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout)
+layout()
+visibility=function()
+    player:SetAttribute("ChoosingLevel",state.id>0)
+    panel.Visible=state.id>0 and not collapsed
+    reopen.Visible=state.id>0 and collapsed
+end
+local function countdown()
+    if not state.deadline then return end
+    local sec=math.max(0,math.ceil(state.deadline-workspace:GetServerTimeNow()))
+    hint.Text="Launching together in "..sec.."s"
+    pill.Text="LAUNCH IN "..sec.."s   /   OPEN"
+end
+local function render()
+    visibility()
+    if state.id==0 then return end
+    local accent=accents[state.id]
+    local header="BAY 0"..state.id.."    /    "..#state.members.." OF 4"
+    title.Text=header
+    title.TextColor3=rgb(accent)
+    pill.Text=header.."    •    OPEN"
+    local ready=true
+    for i,slot in ipairs(slots) do
+        local m=state.members[i]
+        slot[2].Text=m and (m.me and "You" or m.name) or "Open"
+        slot[2].TextColor3=rgb(m and white or dim)
+        slot[3].Text=not m and "" or i==1 and "LEADER" or m.ready and "READY" or "WAIT"
+        slot[3].TextColor3=rgb(i==1 and accent or m and m.ready and "61F3BB" or dim)
+        if i>1 and m and not m.ready then ready=false end
+    end
+    for n,item in ipairs(levels) do
+        local chosen=state.level==n
+        local blocked=n==2 and not state.canForge
+        local can=state.host and not state.deadline and not blocked
+        item[1].Interactable=can
+        item[1].BackgroundColor3=rgb(chosen and accent or blocked and "1A2237" or slate)
+        item[2].TextColor3=rgb(chosen and ink or blocked and dim or white)
+        item[3].TextColor3=rgb(chosen and ink or blocked and "FFBD96" or dim)
+        item[3].Text=blocked and (state.personalForge and "Group needs Level 1" or "Finish Level 1 first")
+            or chosen and "SELECTED" or can and "Choose level" or "Available"
+    end
+    local enabled=state.level~=nil and (not state.host or ready)
+    go.Interactable=enabled
+    go.BackgroundColor3=rgb(enabled and accent or slate)
+    goText.TextColor3=rgb(enabled and ink or dim)
+    goText.Text=state.deadline and "CANCEL" or state.host and (#state.members==1 and "START SOLO" or "START GROUP")
+        or state.ready and "UNREADY" or "READY UP"
+    if not state.level then hint.Text=state.host and "Choose a level above" or "Waiting for the leader to choose"
+    elseif state.host then hint.Text=ready and "Ready to launch   •   5s countdown" or "Waiting for everyone to ready up"
+    else hint.Text=state.ready and "Waiting for the leader to start" or "Ready up to join the run" end
+    countdown()
+end
+local ticket=0
+remote.OnClientEvent:Connect(function(kind,data)
+    if kind=="notice" then
+        ticket=ticket+1
+        local current=ticket
+        message.Text=data
+        toast.Visible=true
+        task.delay(2.4,function() if current==ticket then toast.Visible=false end end)
+    elseif kind=="state" then
+        if data.id~=state.id then
+            collapsed=false
+            toast.Visible=false
+            body.CanvasPosition=Vector2.new(0,0)
+        end
+        local startClock=data.deadline and not state.deadline
+        state=data
+        player:SetAttribute("InParty",data.id>0)
+        if data.id>0 then player:SetAttribute("HangarOpen",false) end
+        render()
+        if startClock then
+            local finish=data.deadline
+            task.spawn(function()
+                while gui.Parent and state.deadline==finish do countdown() task.wait(.2) end
+            end)
+        end
+    end
+end)
+remote:FireServer("sync")
+
+]]></ProtectedString></Properties></Item>
+
 			<Item class="LocalScript" referent="RBXCYBEROBBY8">
 				<Properties>
 					<ProtectedString name="Source"><![CDATA[-- Last departure. Only the authoritative Escaped transition starts the film.
@@ -938,200 +1362,6 @@ end
 local function link(p,a,b)
     p.Size=V(p.Size.X,p.Size.Y,(b-a).Magnitude)
     p.CFrame=CFrame.lookAt((a+b)*.5,b)
-end
-local function fade(parent,colors)
-    local grad=Instance.new("UIGradient")
-    grad.Color=ColorSequence.new(colors)
-    grad.Rotation=90
-    grad.Parent=parent
-    return grad
-end
-local function frame(parent,x,y,w,h,tint)
-    local v=Instance.new("Frame")
-    v.Position=UDim2.fromScale(x,y)
-    v.Size=UDim2.fromScale(w,h)
-    v.BackgroundColor3=C(tint)
-    v.BorderSizePixel=0
-    v.Parent=parent
-    return v
-end
-local function harbor(screen,world)
-    local sky=frame(screen,0,0,1,1,"FFFFFF")
-    local key=ColorSequenceKeypoint.new
-    fade(sky,{key(0,C("342958")),key(.25,C("B35A80")),key(.46,C("FFA169")),
-        key(.56,C("FFE2A3")),key(1,C("C97376"))})
-    local sun=frame(sky,.77,.30,.21,.21,"FFEDAE")
-    sun.SizeConstraint=Enum.SizeConstraint.RelativeYY
-    sun.AnchorPoint=Vector2.new(.5,.5)
-    Instance.new("UICorner",sun).CornerRadius=UDim.new(1,0)
-    for i=1,5 do
-        local halo=frame(sun,.5,.5,1+i*.36,1+i*.36,"FFCE73")
-        halo.AnchorPoint=sun.AnchorPoint
-        halo.BackgroundTransparency=.92+i*.009
-        Instance.new("UICorner",halo).CornerRadius=UDim.new(1,0)
-    end
-    local shadow=frame(sun,.5,.45,.90,.90,"522C58")
-    shadow.AnchorPoint=sun.AnchorPoint
-    Instance.new("UICorner",shadow).CornerRadius=UDim.new(1,0)
-    -- Low, staggered banks of silhouettes leave a clear skyline behind the action.
-    local rng=Random.new(154)
-    for i=-10,10 do
-        local h=rng:NextNumber(5,19)
-        local x=i*12
-        part(world,V(12.1,h,10),x,h*.5,-96,"834967")
-        if i%2==0 then
-            part(world,V(6,h*.2,6),x+1,h*1.1,-96,"834967")
-        end
-        local k=h*.54
-        part(world,V(10,k,8),x+4,k*.5,-78,"493652")
-        if i%3==0 then
-            part(world,V(.36,6,.36),x,h+3,-96,navy)
-            part(world,V(.8,.8,.8),x,h+6,-96,"FF8758",true)
-        end
-        for j=1,2 do part(world,V(2+(i+j)%3,.25,.25),x+(i%3)*1.5,k-j*2,-73.8,"FFC27D",true) end
-    end
-    part(world,V(360,2,200),0,-1,-27,"21445B")
-    for i=1,58 do
-        local z=rng:NextNumber(-59,14)
-        local goldPath=i%3==0
-        local x=goldPath and 17+z*.13+rng:NextNumber(-5,5) or rng:NextNumber(-50,50)
-        part(world,V(rng:NextNumber(1,8),.05,rng:NextNumber(.1,.48)),x,.036,z,
-            goldPath and "FFB16A" or i%2==0 and "47758A" or "172F4A")
-    end
-    -- Broken bands in the water catch the sky and the giant's reflection.
-    for i=1,24 do
-        local z=-40+i*2.35
-        local width=rng:NextNumber(2,8)
-        local x=17-z*.28+rng:NextNumber(-2.8,2.8)
-        part(world,V(width,.07,.28+i*.025),x,.04,z,i%3==0 and "FFE2A4" or "D68767")
-        if i>10 then
-            part(world,V(width*1.9,.05,.6),-20+rng:NextNumber(-3,3),.05,z,i%4==0 and "734080" or "182B49")
-        end
-    end
-    return sun,shadow
-end
-
-local function ferry(world)
-    local boat=group(world)
-    boat.Name="Bellwater rescue"
-    local function fit(size,x,y,z,tint,light)
-        return part(boat,size,x,y,z,tint,light)
-    end
-    -- Raised prow, rub rails, open aft deck and a wraparound wheelhouse.
-    fit(V(18,3.8,8),-1,1,0,"B74731")
-    fit(V(18.25,.78,8.28),-1,.52,0,navy)
-    fit(V(18.42,.25,8.45),-1,2.7,0,"13243B")
-    fit(V(18.2,.23,8.28),-1,2.98,0,"C89567")
-    for i=1,5 do
-        local w=8.2-i^1.45*.72
-        fit(V(1.05,3.4,w),7.52+i,1.42+i*.08,0,"CC5034")
-        fit(V(1.05,.29,w+.16),7.52+i,3.14+i*.08,0,cream)
-    end
-    fit(V(8,3.8,6.6),3.7,4.9,0,cream)
-    fit(V(8.1,1.67,6.74),3.7,5.63,0,"112942")
-    fit(V(9,.32,7.36),3.7,6.95,0,navy)
-    fit(V(8.9,.13,7.26),3.7,7.17,0,"FFAD54",true)
-    fit(V(4,.59,3),4.3,7.47,0,cream)
-    fit(V(.16,3.7,.16),3.4,9.25,0,navy)
-    fit(V(2.4,.15,.2),3.4,10,0,navy)
-    fit(V(.42,.42,.42),3.4,11.1,0,cyan,true)
-    fit(V(1.3,1.9,1.6),1.2,8,0,navy)
-    fit(V(1.36,.42,1.65),1.2,8.45,0,"FF6638")
-    for _,s in {-1,1} do
-        for j=0,4 do fit(V(.18,1.8,.18),-.23+j*1.98,5.6,s*3.34,cream) end
-        fit(V(8,.15,.16),3.72,6.26,s*3.44,"FFC77F",true)
-        fit(V(18,.14,.12),-1,2.31,s*4.06,cream)
-        fit(V(9.6,.105,.105),-5.22,4.36,s*4,cream)
-        for j=0,4 do fit(V(.094,1.36,.094),-9.9+j*2.35,3.72,s*4,cream) end
-        fit(V(.5,.32,.5),7.6,7.33,s*3.28,s==1 and "3AFFCF" or "FF4935",true)
-    end
-    fit(V(.1,.11,8),-9.92,4.36,0,cream)
-    for j=0,9 do
-        local a=pi*j/5
-        block(boat,V(.57,.33,.31),CF(-1.64,4,4.1)*A(0,0,a)*CF(0,.78,0),j%3==0 and cream or "FF5C29")
-    end
-    -- Contact shadow, canvas stripe, glazing and mooring fenders.
-    block(boat,V(3.6,.035,2.1),CF(-5.4,3.114,.9),"67483E",false,Enum.PartType.Ball)
-    for i=0,3 do
-        block(boat,V(.31,1.3,.04),CF(.33+i*1.98,5.55,3.39)*A(0,0,-.38),"435B72")
-    end
-    for _,x in {-8.6,6.6} do
-        block(boat,V(.78,1.95,.78),CF(x,1.93,4.23),"162034",false,Enum.PartType.Ball)
-        fit(V(.09,.9,.09),x,3,4.19,cream)
-        fit(V(.82,.18,.81),x,2.12,4.23,"70828A")
-    end
-    local wash={}
-    local shadow=block(world,V(25,.18,12),CF(),"0D2137",false,Enum.PartType.Ball)
-    for i=1,24 do
-        local p=part(world,V(i>16 and 2 or 1.7+i*.29,.12,.32),0,0,0,i%3==1 and "C9F7EE" or "69B7C7")
-        wash[i]=p
-    end
-    return boat,wash,shadow
-end
-
--- Replicate only a local, script-free copy. The winner stays under lobby control.
-local function passenger(world)
-    local char=me.Character
-    if not char then return end
-    local before=char.Archivable
-    char.Archivable=true
-    local ok,model=pcall(function() return char:Clone() end)
-    char.Archivable=before
-    if not ok or not model then return end
-    local hum=model:FindFirstChildOfClass("Humanoid")
-    local root=model:FindFirstChild("HumanoidRootPart")
-    if not hum or not root then model:Destroy() return end
-    local joints={}
-    for _,item in model:GetDescendants() do
-        if item:IsA("LuaSourceContainer") or item:IsA("Animator") or item:IsA("Tool")
-            or item:IsA("Sound") or item:IsA("ParticleEmitter") or item:IsA("BillboardGui") then
-            item:Destroy()
-        elseif item:IsA("BasePart") then
-            item.LocalTransparencyModifier=0
-            item.CanCollide=false
-            item.Anchored=item==root
-        elseif item:IsA("AnimationConstraint") or item:IsA("Motor6D") then
-            joints[item.Name:gsub(" ","")]=item
-            item.Transform=CF()
-        end
-    end
-    hum.DisplayDistanceType=Enum.HumanoidDisplayDistanceType.None
-    model.Name="Survivor"
-    model.PrimaryPart=root
-    model.Parent=world
-    local stance=root.Size.Y*.5+hum.HipHeight
-    local classic=hum.RigType==Enum.HumanoidRigType.R6
-    if classic then stance+=model["Left Leg"].Size.Y end
-    local function pose(name,cf)
-        local joint=joints[name]
-        if joint then
-            if classic and joint:IsA("Motor6D") then
-                local basis=joint.C0.Rotation
-                cf=basis:Inverse()*cf*basis
-            end
-            joint.Transform=cf
-        end
-    end
-    return function(deck,t,hit)
-        local turn=ease((t-1.94)/1.13)
-        local lift=ease((t-3.05)/.55)
-        local pump=sin(pi*ease((t-3.65)/.67))
-        local breath=.04*sin(t*4)
-        local crouch=.5*hit+.12*pump
-        local offset=CF(-5.4,3.1+stance-crouch,.9)*A(0,pi+.64-.73*turn,0)
-        model:PivotTo(deck*offset)
-        pose("Waist",A(-.21*hit+breath,.28*(1-turn),-.08*lift))
-        pose("Neck",A(.08-.15*hit,.39*(1-turn)-.13*turn,.06*lift))
-        pose("RightShoulder",A(.44+hit*.34+lift*1.98-.64*pump,0,.24+.26*lift))
-        pose("RightElbow",A(.41+.46*lift+.40*pump,0,0))
-        pose("LeftShoulder",A(.10+.74*hit+breath,0,-.17-.34*hit))
-        pose("LeftElbow",A(.27+.6*hit,0,0))
-        for _,side in {"Right","Left"} do
-            pose(side.."Hip",A(crouch,0,0))
-            pose(side.."Knee",A(-2*crouch,0,0))
-            pose(side.."Ankle",A(crouch,0,0))
-        end
-    end,stance
 end
 -- Checkpoint effects stay on this client. Only the next pad has a veil.
 local function glow(p,seconds,goal,delay)
@@ -1300,269 +1530,34 @@ for _,key in {"Stage","Status","RaceId"} do
 end
 checkpoint()
 
--- The water buckles on impact, then two flares bloom behind the returning ferry.
-local function victoryEffects(world,forge)
-    local wave,sparks={},{}
-    local tint=forge and "FFD163" or "55F7D2"
-    for i=1,16 do
-        wave[i]=block(world,V(1,.09,.38),CF(),"C6F9FF",true)
-    end
-    for i=1,28 do
-        local p=block(world,V(.18,.18,1),CF(),i%3==0 and "FFF1BB" or tint,true)
-        sparks[i]=p
-    end
-    return function(t)
-        local u=math.clamp((t-1.42)/1.12,0,1)
-        if u<1 or wave[1].Transparency~=1 then
-            local r=.3+17*(1-(1-u)^2)
-            for i,p in wave do
-                p.Size=V(r*.38,.09,.44-.36*u)
-                p.CFrame=CF(-6,.16,0)*A(0,i*pi/8,0)*CF(0,0,r)
-                p.Transparency=u==0 and 1 or .17+.83*u
-            end
-        end
-        for i,p in sparks do
-            local right=i<=14
-            local age=t-(right and 3.04 or 3.91)
-            if age>0 and age<1.38 then
-                local angle=i*pi/7
-                local v=V(cos(angle),sin(angle),.28*sin(angle*3))*(i%2==0 and 9 or 6)
-                local point=(right and V(22,10,-16) or V(8,11,-14))+v*age-V(0,4*age^2,0)
-                p.CFrame=CFrame.lookAt(point,point+v-V(0,8*age,0))
-                p.Transparency=ease((age-.37)/1.01)
-            elseif p.Transparency~=1 then p.Transparency=1 end
-        end
-    end
-end
-
-local function pursuit(world)
-    local map=workspace:FindFirstChild("BellwaterFork")
-    local runner=map and map:FindFirstChild("Rift Runner")
-    local function armor(name)
-        local src=runner and runner:FindFirstChild(name)
-        if not src then return end
-        local model=src:Clone()
-        model:PivotTo(CF())
-        model.Parent=world
-        return model
-    end
-    local body,hood,far=armor("Split cuirass"),armor("Void hood"),armor("Shard claw")
-    if not body or not hood or not body:FindFirstChild("Chest") or not hood:FindFirstChild("Void") then
-        if body then body:Destroy() end
-        if hood then hood:Destroy() end
-        body,hood=phantom(world)
-    end
-    part(body,V(15,9,10),0,-4,0,"161526")
-    local upper=part(world,V(5.3,5.3,10),0,0,0,"27233E")
-    local lower=part(world,V(6.1,6.1,10),0,0,0,"555478")
-    local elbow=block(world,V(6,6,6),CF(),"87729E",false,Enum.PartType.Ball)
-    local hand=group(world)
-    part(hand,V(4.5,3.8,6),.2,0,0,"262742")
-    part(hand,V(.79,5.6,6.4),-1.6,0,0,"8E67B9")
-    part(hand,V(.35,5.7,6.45),-1.34,0,0,"FF52D1",true)
-    local digits={}
-    for i=-1,1 do
-        part(hand,V(3.1,1.8,1.55),2.6,.39,i*1.95,"544A73")
-        digits[i]=part(world,V(2.85,1.33,1.45),0,0,0,"967FAC")
-    end
-    block(hand,V(3.5,1.7,1.5),CF(1.48,-1.34,3)*A(.16,-.48,-.4),"786B94")
-    local spray={}
-    for i=1,20 do
-        local v=V(cos(i*2.4)*(6+i%6),10+i%6*2,sin(i*2.4)*9)
-        local drop=block(world,V(.4,.4,1.2),CF(),"B6ECF1",true,Enum.PartType.Ball)
-        table.insert(spray,{p=drop,v=v})
-    end
-    return function(t)
-        local wind=ease(t/.64)
-        local strike=ease((t-.63)/.94)
-        local pull=ease((t-1.68)/1.36)
-        local reach=strike-pull
-        local chest=CF(-23+3*reach,1.1-.85*reach,-12+1.6*reach)*A(0,-2.62-.13*reach,-.13*reach)
-        body:PivotTo(chest)
-        local face=chest*V(0,22.4,0)
-        hood:PivotTo(CFrame.lookAt(face,V(4+t*4,4,8))*CF(0,-9,0))
-        if far then far:PivotTo(chest*CF(11,12,0)*A(.32,0,.33)) end
-        local shoulder=chest*V(-11,12,0)
-        local wrist=V(-16+wind*3+3.45*strike-6*pull,13+5*wind-17.5*strike+7*pull,-3+3*reach)
-        -- Equal-length arm links meet at a bent elbow, even on the backswing.
-        local delta=wrist-shoulder
-        local pole=V(-1,.18,.55)
-        local bend=(pole-delta.Unit*pole:Dot(delta.Unit)).Unit
-        local joint=(wrist+shoulder)*.5+bend*math.sqrt(math.max(0,11.3^2-delta.Magnitude^2*.25))
-        elbow.Position=joint
-        link(upper,shoulder,joint)
-        link(lower,joint,wrist)
-        local palm=CF(wrist)*A(0,-.08,.88*(1-strike)-.28*reach+.18*pull)
-        hand:PivotTo(palm)
-        local curl=.3+.65*(1-strike)+ease((t-1.36)/.42)
-        for i,p in digits do
-            p.CFrame=palm*CF(4,.4,i*1.95)*A(0,-i*.13,-curl)*CF(1.3,0,0)
-        end
-        for i,d in spray do
-            local u=t-1.43-i%4*.035
-            local pos=V(-6,0,.5)+d.v*u-V(0,23*u*u,0)
-            if u>0 and pos.Y>0 then
-                d.p.Transparency=.13
-                d.p.CFrame=CFrame.lookAt(pos,pos+d.v-V(0,46*u,0))
-            else d.p.Transparency=1 end
-        end
-    end
-end
-
+local victory=require(game:GetService("ReplicatedStorage"):WaitForChild("RiftVictory"))
 local finish
 local function film()
     if finish then return end
-    local screen=Instance.new("ScreenGui")
-    screen.Name="LastDeparture"
-    screen.ResetOnSpawn=false
-    screen.DisplayOrder=50
-    screen.ScreenInsets=Enum.ScreenInsets.None
-    screen.Parent=gui
-    local render
+    local raceId=me:GetAttribute("RaceId")
+    local course=me:GetAttribute("CourseId")
+    local stop
     local function close()
         if finish~=close then return end
         finish=nil
-        if render then render:Disconnect() end
-        screen:Destroy()
         me:SetAttribute("FerryFilm",false)
+        if stop then stop("cancelled") end
     end
     finish=close
     me:SetAttribute("FerryFilm",true)
-    local low=still()
-    local duration=low and 3.65 or 5.65
-    task.delay(duration+.3,close)
-    local world=Instance.new("WorldModel")
-    local sun,moon=harbor(screen,world)
-    local view=Instance.new("ViewportFrame")
-    view.Size=UDim2.fromScale(1,1)
-    view.BackgroundTransparency=1
-    view.Ambient=C("AEA5C7")
-    view.LightColor=C("FFE0BC")
-    view.LightDirection=V(-.65,-.8,-.52)
-    view.Parent=screen
-    local cam=Instance.new("Camera")
-    cam.Parent=view
-    view.CurrentCamera=cam
-    world.Parent=view
-    local boat,wash,shadow=ferry(world)
-    local chase=pursuit(world)
-    local forge=me:GetAttribute("CourseId")==2
-    local flourish=not low and victoryEffects(world,forge)
-    if not low then growl(screen) end
-    local hero,stance=passenger(world)
-    local shade=frame(screen,0,.61,1,.39,"0C0D22")
-    local ramp=Instance.new("UIGradient")
-    ramp.Rotation=90
-    ramp.Transparency=NumberSequence.new(1,.07)
-    ramp.Parent=shade
-    local function label(y,h,words,size,color,font)
-        local l=Instance.new("TextLabel")
-        l.Position=UDim2.fromScale(.067,y)
-        l.Size=UDim2.fromScale(.68,h)
-        l.Text,l.Font,l.TextScaled=words,font,true
-        l.TextXAlignment=Enum.TextXAlignment.Left
-        l.TextColor3,l.TextStrokeTransparency,l.BackgroundTransparency=C(color),.75,1
-        Instance.new("UITextSizeConstraint",l).MaxTextSize=size
-        l.Parent=screen
-        return l
-    end
-    local title=label(.771,.11,"",64,"FFF7E9",Enum.Font.GothamBlack)
-    local badge=label(.719,.045,(forge and "SOLAR FORGE" or "CYBER OBBY").."   /   25 OF 25",20,forge and "FFCF8F" or "81FFDF",Enum.Font.GothamBold)
-    local names=label(.892,.048,"",22,"FFCF8F",Enum.Font.GothamBold)
-    local skip=Instance.new("TextButton")
-    skip.Name="Skip"
-    skip.AnchorPoint=Vector2.new(1,1)
-    skip.Position=UDim2.fromScale(.94,.94)
-    skip.Size=UDim2.fromOffset(94,42)
-    skip.BackgroundColor3=C("161D31")
-    skip.BackgroundTransparency=.22
-    skip.TextColor3=C("FFF3DD")
-    skip.Font=Enum.Font.GothamMedium
-    skip.TextSize=15
-    skip.Text="Skip  ›"
-    Instance.new("UICorner",skip).CornerRadius=UDim.new(1,0)
-    local edge=Instance.new("UIStroke")
-    edge.Color=C("FFF5DA")
-    edge.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
-    edge.Transparency=.6
-    edge.Parent=skip
-    skip.Parent=screen
-    skip.Activated:Connect(close)
-    local progress=frame(screen,0,.994,0,.006,"FFBF76")
-    local race=me:GetAttribute("RaceId")
-    local begin=os.clock()
-    local splashed,shown=false,false
-    local function draw(t)
-        local ratio=math.max(.5,view.AbsoluteSize.X/math.max(1,view.AbsoluteSize.Y))
-        local hit=math.exp(-((t-1.62)^2)/.052)
-        local speed=math.min(t,3)
-        local x=.2+speed*2+1.15*speed^2+math.max(0,t-3)*8.9
-        local deck=CF(x,.135*sin(t*4.3)+.29*hit,0)*A(.018*sin(t*4),0,.021*sin(t*3.4)+.034*hit)
-        boat:PivotTo(deck)
-        shadow.CFrame=CF(x,.048,0)
-        if hero then hero(deck,t,hit) end
-        chase(t)
-        if flourish then flourish(t) end
-        for i,p in wash do
-            local s=i%2==0 and 1 or -1
-            local a=(i*.417+t*.83)%1
-            p.CFrame=CF(x-7-13*a,.19+.045*sin(12*t+i),s*(4.4+3*a))*A(0,s*.28,0)
-            if i>16 then
-                p.CFrame=CF(x+12-9*a,.29+.3*sin(pi*a),s*(1.15+4.1*math.sqrt(a)))*A(0,s*.3,0)
-            end
-            p.Transparency=.12+.86*a*a
-        end
-        local wide=t<2.77 or not hero
-        moon.Position=UDim2.fromScale(.5-.16*ease((t-1.43)/2.8),.45)
-        moon.BackgroundTransparency=ease((t-1.52)/1.44)
-        sun.Position=wide and UDim2.fromScale(.77,.30) or UDim2.fromScale(.267,.26)
-        if wide then
-            local u=ease(t/2.77)
-            local target=V(-7+8*u,13.2,0)
-            local distance=math.max(58,78/math.max(.3,ratio))
-            cam.FieldOfView=39-2*u
-            cam.CFrame=CFrame.lookAt(target+V(12-10*u,5+u,distance),target)
-        else
-            local u=ease((t-2.77)/2.88)
-            local target=deck*V(-5.4-stance*.47,3.1+stance*1.06,.9)
-            cam.FieldOfView=37-4*u
-            cam.CFrame=CFrame.lookAt(target+V(-2.5+2.9*u,.12-.7*u,math.max(stance*(4.8-.42*u),stance*2.4/ratio)),target)
-        end
-        if not low and t>=1.46 and not splashed then
-            splashed=true
-            cue(screen,.77,.31,true)
-        end
-        if t>=2.77 and not shown then
-            shown=true
-            cue(screen,1.24,.23)
-            local survivors={me.DisplayName}
-            for _,p in Players:GetPlayers() do
-                if race~=nil and p~=me and p:GetAttribute("RaceId")==race and p:GetAttribute("Status")=="Escaped" then
-                    table.insert(survivors,p.DisplayName)
-                end
-            end
-            title.Text="YOU ESCAPED"
-            names.Text=table.concat(survivors,"  •  ")
-        end
-        local reveal=ease((t-2.77)/.42)
-        badge.TextTransparency=1-ease((t-2.77)/.27)
-        title.Position=UDim2.fromScale(.067,.771+.027*(1-reveal))
-        title.TextTransparency=1-reveal
-        names.TextTransparency=1-ease((t-2.94)/.42)
-    end
-    draw(low and 4.65 or 0)
-    local initialSize=view.AbsoluteSize
-    render=Run.PreSimulation:Connect(function()
-        local elapsed=os.clock()-begin
-        if elapsed>=duration then close() return end
-        if low and view.AbsoluteSize~=initialSize then
-            initialSize=view.AbsoluteSize
-            draw(4.65)
-        elseif not low then
-            progress.Size=UDim2.fromScale(elapsed/duration,.006)
-            draw(elapsed)
-        end
+    -- Read the run-specific token confirmation after the status batch has replicated.
+    task.defer(function()
+        if finish~=close or me:GetAttribute("RaceId")~=raceId then return end
+        local ok,result=pcall(victory.play,gui,{
+            course=course,
+            nextLevelUnlocked=course==1 and raceId~=nil and not me:GetAttribute("Practice")
+                and me:GetAttribute("SolarUnlockRace")==raceId and me:GetAttribute("EarnedToken")==true,
+            onFinished=close,
+        })
+        if not ok then warn(result) close() return end
+        stop=result
     end)
+    task.delay(12,close)
 end
 local function refresh()
     local status=me:GetAttribute("Status")
@@ -1812,114 +1807,14 @@ local function send(name,id)
     lastSent[name] = now
     action:FireServer(name,id)
 end
-local function queued()
-    return personal("Queued")==true or personal("Status")=="Queued"
-end
--- The same level picker opens from the plaza, a gate, or the HUD.
-local picker=Instance.new("Frame")
-picker.Name="ChooseLevel"
-picker.AnchorPoint=Vector2.new(.5,.5)
-picker.Position=UDim2.fromScale(.5,.5)
-picker.Size=UDim2.fromScale(.92,.9)
-picker.BackgroundColor3=Color3.fromHex("111729")
-picker.BorderSizePixel=0
-picker.Visible,picker.Active,picker.ZIndex=false,true,9
-picker.Parent=gui
-Instance.new("UISizeConstraint",picker).MaxSize=Vector2.new(620,354)
-Instance.new("UICorner",picker).CornerRadius=UDim.new(0,18)
-Instance.new("UIStroke",picker).Color=Color3.fromHex("506588")
-local function caption(parent,name,x,y,w,h,txt,color,limit)
-    local label=Instance.new("TextLabel")
-    label.Name=name
-    label.BackgroundTransparency=1
-    label.Position,label.Size=UDim2.fromScale(x,y),UDim2.fromScale(w,h)
-    label.Text,label.TextColor3=txt,color
-    label.TextScaled,label.Font,label.ZIndex=true,Enum.Font.GothamBold,12
-    Instance.new("UITextSizeConstraint",label).MaxTextSize=limit
-    label.Parent=parent
-    return label
-end
-local headingText=caption(picker,"Title",.045,.055,.51,.096,"Choose a level",ivory,30)
-headingText.TextXAlignment=Enum.TextXAlignment.Left
-local balance=caption(picker,"Balance",.565,.063,.24,.082,"",amber,19)
-local back=panel("TextButton","Back",100,60,0)
-back.Parent,back.Text,back.ZIndex=picker,"Back",12
-back.Size,back.Position=UDim2.fromScale(.14,.143),UDim2.fromScale(.895,.031)
-local footer=caption(picker,"Help",.03,.86,.94,.096,"",ivory,17)
-local cards={}
-local function closeLevels()
-    picker.Visible=false
-    player:SetAttribute("ChoosingLevel",false)
-end
-for id,name in {"Cyber Obby","Solar Forge"} do
-    local tone=id==1 and mint or amber
-    local b=Instance.new("TextButton")
-    b.Name,b.Text,b.ZIndex="Level"..id,"",10
-    b.Size,b.Position=UDim2.fromScale(.443,.6),UDim2.fromScale(id==1 and .039 or .518,.205)
-    b.BackgroundColor3=Color3.fromHex(id==1 and "164047" or "492E37")
-    b.Parent=picker
-    Instance.new("UICorner",b).CornerRadius=UDim.new(0,14)
-    local rim=Instance.new("UIStroke",b)
-    rim.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
-    rim.Color=tone
-    caption(b,"Number",.055,.084,.89,.096,"L E V E L   0"..id,tone,15)
-    caption(b,"Course",.03,.204,.94,.183,name,ivory,31)
-    caption(b,"Route",.03,.43,.94,.1,id==1 and "25 stages  /  5 flights" or "EXPERT   /   25 stages",ivory,16)
-    local best=caption(b,"Best",.03,.56,.94,.091,"",tone,15)
-    local cta=caption(b,"Play",.07,.728,.86,.203,"",navy,19)
-    cta.BackgroundTransparency=0
-    Instance.new("UICorner",cta).CornerRadius=UDim.new(0,9)
-    cards[id]={button=b,rim=rim,cta=cta,best=best,tone=tone}
-    b.Activated:Connect(function()
-        if not picker.Visible or not personal("InLobby") or queued() then return end
-        if id==2 and (personal("LevelTokens") or 0)<1 then
-            footer.Text="Finish all 25 Cyber Obby stages to unlock Solar Forge."
-            return
-        end
-        closeLevels()
-        send("Play",id)
-    end)
-end
-local function refreshLevels()
-    local tokens=personal("LevelTokens") or 0
-    balance.Text=tokens..(tokens==1 and " token" or " tokens")
-    footer.Text=tokens==0 and "Finish Cyber Obby to earn a token and unlock Solar Forge."
-        or tokens==1 and "Solar Forge unlocked! Finish it to earn your second token."
-        or "Both levels complete. Replay either to beat your best time."
-    for id,item in cards do
-        local locked=id>tokens+1
-        local best=personal(id==1 and "PersonalBest" or "PersonalBest2") or 0
-        item.best.Text=locked and "Requires 1 token" or best>0 and string.format("Best  %.1fs",best) or id==1 and "Neon skyline" or "Expert • Moving hazards"
-        item.cta.Text=locked and "Locked" or tokens>=id and "Replay" or "Play"
-        item.cta.BackgroundColor3=locked and Color3.fromHex("CFB8B8") or item.tone
-        item.button.AutoButtonColor=not locked
+local function openHangar()
+    if personal("InLobby") and not personal("FerryFilm") and not card.Visible and not personal("InParty") then
+        player:SetAttribute("HangarOpen",true)
     end
 end
-local function browse(id)
-    if not personal("InLobby") or racing() or card.Visible or queued() or personal("FerryFilm") then return end
-    for i,item in cards do item.rim.Thickness=id==i and 3 or 1 end
-    player:SetAttribute("ChoosingLevel",true)
-    picker.Visible=true
-    refreshLevels()
-    if input.PreferredInput==Enum.PreferredInput.Gamepad then guiService.SelectedObject=cards[id or 1].button end
-    animate(picker)
-end
-for _,k in {"LevelTokens","PersonalBest","PersonalBest2","SaveMode"} do
-    player:GetAttributeChangedSignal(k):Connect(function() if picker.Visible then refreshLevels() end end)
-end
-back.Activated:Connect(closeLevels)
-local function join()
-    if personal("FerryFilm") or not personal("InLobby") or racing() then return end
-    if queued() then send("Unready") else browse() end
-end
-button.Activated:Connect(join)
-input.InputBegan:Connect(function(key,consumed)
-    if consumed then return end
-    if key.KeyCode==Enum.KeyCode.E then join()
-    elseif key.KeyCode==Enum.KeyCode.ButtonB then closeLevels() end
-end)
-game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt,p)
-    if p==player and prompt.Name=="Browse" then browse(prompt:GetAttribute("Level")) end
+button.Activated:Connect(openHangar)
+input.InputBegan:Connect(function(key,used)
+    if not used and key.KeyCode==Enum.KeyCode.E then openHangar() end
 end)
 leave.Activated:Connect(function()
     if not racing() then return end
@@ -2002,7 +1897,7 @@ local function render()
     local status = personal("Status") or "Staging"
     local running = racing()
     local lobby = personal("InLobby")==true and not running
-    local waiting = queued()
+
     local width,height = gui.AbsoluteSize.X,gui.AbsoluteSize.Y
     layoutHeader(width,height)
     local stage = personal("Stage") or 1
@@ -2014,12 +1909,12 @@ local function render()
         previous=status
         if status=="Escaped" then animate(heading) animate(button) end
     end
-    if not lobby then card.Visible=false end
-    if picker.Visible and (not lobby or waiting) then closeLevels() end
-    local modal=picker.Visible or card.Visible
+    local modal=personal("InParty") or personal("HangarOpen")
+    if not lobby or modal then card.Visible=false end
+    modal=modal or card.Visible
     local forge=personal("CourseId")==2
     if personal("Practice") then standing="TEST" end
-    local result=lobby and status=="Escaped" and not dismissed and not waiting
+    local result=lobby and status=="Escaped" and not dismissed
     local title,guide,info
     local inFlight=false
     local guideColor=ivory
@@ -2100,19 +1995,10 @@ local function render()
         setProperty(leave,"Position",UDim2.fromOffset(6,compact and (width<510 and 82 or 4) or (width<580 and 120 or 4)))
         setProperty(leave,"Text",os.clock()<confirmUntil and "Leave?" or "Lobby")
     else
-        confirmUntil=0
-        local launch=read("LaunchAt") or 0
-        local seconds=math.max(0,math.ceil(launch-now))
-        local racers=read(forge and "Waiting2" or "Waiting1") or 0
-        title="ESCAPE THE GIANT"
-        guide="Beat the giant to the ferry"
-        info=string.format("%d stages   •   Checkpoints   •   Unlimited retries",count)
-        if waiting then
-            title=seconds>0 and ("Race starts in "..seconds.."s") or "Getting ready…"
-            guide=string.format("%s   •   %d queued",forge and "Solar Forge" or "Cyber Obby",racers)
-            if (personal("QueuePosition") or 0)>8 then title="In line  •  #"..personal("QueuePosition") end
-            info="Move and jump to reach each checkpoint."
-        elseif result then
+        title="RIFT PLAZA"
+        guide="Step inside a glowing bay   •   1–4 players"
+        info=""
+        if result then
             title=personal("Practice") and "TEST COMPLETE" or "GOOD JOB!   •   "..standing.."   •   +"..(personal("RoundXP") or 0).." XP"
             guide=string.format("%s   %s",personal("Medal") or "Escaped",stopwatch(personal("Time") or 0))
             local best=personal(forge and "PersonalBest2" or "PersonalBest") or 0
@@ -2120,8 +2006,6 @@ local function render()
             if not personal("Practice") and personal("EarnedToken") then
                 info=forge and "+1 token  •  Both levels complete!" or "+1 token  •  Solar Forge unlocked!"
             end
-        elseif racers>0 then
-            info=string.format("%d queued   •   Next race in %ds",racers,seconds)
         end
     end
     -- Keep the compact phone sizing and the normal course overlay intact.
@@ -2140,7 +2024,7 @@ local function render()
     setProperty(routeFill,"BackgroundColor3",inFlight and Color3.fromHex("38F4FF") or mint)
     setProperty(heading,"Text",title)
     setProperty(hint,"Text",guide)
-    local showInfo=(running or result or waiting) and not modal
+    local showInfo=(running or result) and not modal
     setProperty(heading,"Visible",showInfo)
     setProperty(hint,"Visible",showInfo)
     setProperty(details,"Visible",showInfo and info~="" and not retry.Visible)
@@ -2151,15 +2035,17 @@ local function render()
     if lobby then
         local tokens=personal("LevelTokens") or 0
         setProperty(passport,"Text","Passport   •   "..tokens..(tokens==1 and " token" or " tokens"))
-        local y=math.max(100,height-114)
-        setProperty(passport,"Position",UDim2.new(.5,0,0,y+54))
-        setProperty(passport,"Size",UDim2.fromOffset(189,42))
-        setProperty(button,"Size",UDim2.fromOffset(result and 145 or 189,49))
-        setProperty(button.UISizeConstraint,"MaxSize",Vector2.new(result and 145 or 189,49))
-        setProperty(button,"Position",UDim2.new(.5,result and -71 or 0,0,y))
+        local y=math.max(60,height-(result and 114 or 58))
+        local bw=math.min(compact and 154 or 189,math.floor((width-26)/2))
+        local off=math.floor(bw/2)+5
+        setProperty(passport,"Position",UDim2.new(.5,result and 0 or off,0,result and y+54 or y))
+        setProperty(passport,"Size",UDim2.fromOffset(result and 189 or bw,44))
+        setProperty(button,"Size",UDim2.fromOffset(result and 145 or bw,44))
+        setProperty(button.UISizeConstraint,"MaxSize",Vector2.new(result and 145 or bw,44))
+        setProperty(button,"Position",UDim2.new(.5,result and -76 or -off,0,y))
         setProperty(returnButton,"Position",UDim2.new(.5,76,0,y))
-        setProperty(button,"BackgroundColor3",waiting and cyber or mint)
-        local label=waiting and "Leave queue" or result and "Levels" or "Choose level"
+        setProperty(button,"BackgroundColor3",mint)
+        local label="Rocket hangar"
         setProperty(button,"Text",(input.TouchEnabled and "" or "[E]  ")..label)
     end
 end
@@ -2171,40 +2057,6 @@ runService.Heartbeat:Connect(function(dt)
     render()
 end)
 
--- Keep gate prompts off the level cards, including while a gate streams in.
-task.spawn(function()
-    local lobby=workspace:WaitForChild("CyberLobby")
-    local function gateLabels()
-        local count=personal("LevelTokens") or 0
-        for _,sign in lobby:GetChildren() do
-            local id=sign:GetAttribute("GateLevel")
-            if id then
-                local gui=sign:FindFirstChild("Lettering")
-                local label=gui and gui:FindFirstChild("Label")
-                if label then
-                    label.Text=id>count+1 and "02  •  LOCKED" or "LEVEL 0"..id
-                end
-            end
-        end
-    end
-    player:GetAttributeChangedSignal("LevelTokens"):Connect(gateLabels)
-    gateLabels()
-    local prompts={}
-    local function refresh()
-        local enabled=personal("InLobby")==true and not queued() and not card.Visible and not picker.Visible and not personal("FerryFilm")
-        for p in prompts do p.Enabled=enabled end
-    end
-    local function track(p)
-        if p:IsA("ProximityPrompt") and p.Name=="Browse" then prompts[p]=true refresh() end
-        if p.Name=="Lettering" or p.Name=="Label" then task.defer(gateLabels) end
-    end
-    lobby.DescendantAdded:Connect(track)
-    lobby.DescendantRemoving:Connect(function(p) prompts[p]=nil end)
-    for _,p in lobby:GetDescendants() do track(p) end
-    for _,key in {"InLobby","Status","Queued","FerryFilm"} do player:GetAttributeChangedSignal(key):Connect(refresh) end
-    picker:GetPropertyChangedSignal("Visible"):Connect(refresh)
-    card:GetPropertyChangedSignal("Visible"):Connect(refresh)
-end)
 -- The standard jump button works for both touch and keyboard. Only send
 -- a second press near the wall, never a request containing a target position.
 input.JumpRequest:Connect(function()
@@ -2603,7 +2455,11 @@ local function part(parent,name,size,pose,color,lit,shape)
     return p
 end
 local ribs={}
-local obstacles={}
+local Window=require(RS:WaitForChild("FlightWindow"))
+local Skins=require(RS:WaitForChild("RiftSkins"):WaitForChild("RocketSkins"))
+local meter=Run:IsStudio() and require(RS:WaitForChild("FrameMeter")).new()
+local waveView,custom,quality
+local plans={}
 local mint,preview="36FFD0","337B91"
 local danger="FF3849"
 local guiService=game:GetService("GuiService")
@@ -2737,50 +2593,67 @@ local function release(actors)
         table.insert(pools[actor.kind],actor)
     end
 end
-local firstWave=1
 -- Dim preview hazards so overlapping obstacles read as separate layers.
 -- These colors change once per wave, never once per render frame.
 local rimColors={Color3.fromHex(danger),Color3.fromHex("B63656"),Color3.fromHex("7D3652")}
 local faceColors={Color3.fromHex("701C3E"),Color3.fromHex("431D38"),Color3.fromHex("301D36")}
 local signColors={Color3.fromHex("FFF1D8"),Color3.fromHex("CD7884"),Color3.fromHex("92546A")}
-local function renderWaves(distance,elapsed)
-    local waves=F.waves
-    if firstWave>1 and distance<=waves[firstWave-1].d+7 then firstWave=1 end
-    while waves[firstWave] and distance>waves[firstWave].d+7 do firstWave+=1 end
-    local last=math.min(#waves,firstWave+2)
-    for i,actors in obstacles do
-        if i<firstWave or i>last or waves[i].d-distance>128 then
-            release(actors)
-            obstacles[i]=nil
+local Renderer={}
+function Renderer:create() return {} end
+function Renderer:park(actors)
+    release(actors)
+    table.clear(actors)
+end
+function Renderer:destroy(actors) table.clear(actors) end
+function Renderer:bind(actors,i,elapsed)
+    for _,p in F.waves[i].parts do
+        table.insert(actors,acquire(p))
+    end
+    return true
+end
+function Renderer:pose(actors,i,elapsed)
+    local w=F.waves[i]
+    local layer=math.clamp(i-self.first+1,1,3)
+    for _,actor in actors do
+        local p=actor.p
+        if actor.layer~=layer then
+            actor.layer=layer
+            actor.rim.Color=rimColors[layer]
+            actor.face.Color=faceColors[layer]
+            if actor.line then actor.line.Color=signColors[layer]
+            else for _,bar in actor.cross do bar.Color=signColors[layer] end end
+        end
+        if not actor.model.Parent or p.axis or p.angle then
+            local x,y,a=F.pose(p,elapsed-w.time)
+            actor.model:PivotTo(base*CF(x,y,-w.d)*A(0,0,a))
+            if not actor.model.Parent then actor.model.Parent=scene end
         end
     end
-    for i=firstWave,last do
-        local w=waves[i]
-        if w.d-distance>128 then break end
-        local actors=obstacles[i]
-        if not actors then
-            actors={}
-            for _,p in w.parts do table.insert(actors,acquire(p)) end
-            obstacles[i]=actors
+end
+local function newWindow()
+    if not plans[F] then
+        local fronts={}
+        for i,w in F.waves do fronts[i]=w.d end
+        -- All visible hazards need the same absolute pose as collision, even on Lite.
+        plans[F]=Window.compile(fronts,{back=7,ahead=128,warning=128,lookSeconds=0,warningSeconds=0,maxSlots=8})
+    end
+    return Window.new(plans[F],Renderer,{low=mobile,adaptive=not mobile,bindsPerFrame=3})
+end
+local function renderWaves(distance,elapsed,dt)
+    waveView:observe(dt)
+    local ok=waveView:update(distance,F.speed,elapsed)
+    if meter then
+        meter:sample(dt,ok)
+        if meter.n%30==0 then
+            scene:SetAttribute("PeakWaveSlots",waveView.stats.peak)
+            scene:SetAttribute("ReusedWaves",waveView.stats.reused)
+            scene:SetAttribute("MissingWaves",meter.gaps)
+            scene:SetAttribute("MotionP95",meter:summary().p95ms)
         end
-        for _,actor in actors do
-            local p=actor.p
-            local layer=i-firstWave+1
-            if actor.layer~=layer then
-                actor.layer=layer
-                actor.rim.Color=rimColors[layer]
-                actor.face.Color=faceColors[layer]
-                if actor.line then actor.line.Color=signColors[layer]
-                else
-                    for _,bar in actor.cross do bar.Color=signColors[layer] end
-                end
-            end
-            if not actor.model.Parent or p.axis or p.angle then
-                local x,y,a=F.pose(p,elapsed-w.time)
-                actor.model:PivotTo(base*CF(x,y,-w.d)*A(0,0,a))
-                if not actor.model.Parent then actor.model.Parent=scene end
-            end
-        end
+    end
+    if quality~=waveView.low then
+        quality=waveView.low
+        scene:SetAttribute("Lite",quality)
     end
 end
 local function slab(parent,x,y,d,w,h,l,color,lit)
@@ -2790,7 +2663,9 @@ local function build()
     mobile=input.TouchEnabled and (input.PreferredInput==Enum.PreferredInput.Touch or not input.MouseEnabled)
     scene=Instance.new("Folder")
     scene.Name="RiftTunnel"
-    firstWave=1
+    waveView=newWindow()
+    if meter then meter:reset() end
+    quality=nil
     if not F.forge then for i=1,gateCount do frames[i]=gateSlot() end end
     if input.TouchEnabled then
         previousControls=guiService.TouchControlsEnabled
@@ -2817,8 +2692,8 @@ local function build()
         end
     end
     local rng=Random.new(118)
-    local count=mobile and 9 or 14
-    local spacing=forge and 17 or mobile and 16 or 13
+    local count=mobile and 7 or 14
+    local spacing=mobile and 20 or forge and 17 or 13
     ribSpan=count*spacing
     for i=0,count-1 do
         local d=i*spacing-20
@@ -2836,7 +2711,7 @@ local function build()
                 for _,v in {-1,1} do
                     local corner=base*CF(s*16,15+v*13,-d)*A(0,0,-s*v*.7854)
                     part(rib,"Brace",V(6,.55,1.3),corner,c)
-                    if i%2==0 then
+                    if not mobile and i%2==0 then
                         part(rib,"Filament",V(4,.26,1.4),corner*CF(0,-v*.22,.1),stripe,true)
                     end
                 end
@@ -2870,6 +2745,19 @@ local function build()
         table.insert(portals,{model=ring,d=d})
     end
     slab(scene,0,15,F.length+2,38,32,.2,"114457")
+    local id=player:GetAttribute("EquippedRocket") or 0
+    if id>0 then
+        custom=Skins.new(scene)
+        if custom:equip(id,player:GetAttribute("RocketGlow") or 1) then
+            ship=custom.model
+            ship:ScaleTo(.68)
+            ship:PivotTo(base*CF(0,15,0))
+            scene.Parent=workspace
+            return
+        end
+        custom:destroy()
+        custom=nil
+    end
     ship=Instance.new("Model")
     ship.Name="Comet"
     ship.WorldPivot=CF()
@@ -3009,8 +2897,9 @@ do
                     joints[obj]={obj.Name:gsub(" ",""),obj.Transform}
                 end
             end
-            for i=1,16 do
-                local a=i*math.pi/8
+            local sparks=mobile and 8 or 16
+            for i=1,sparks do
+                local a=i*math.pi*2/sparks
                 local dir=V(math.cos(a),math.sin(a),math.sin(3*a)*.75).Unit
                 local shard=part(fx,"Spark",V(.13,.13,.55),origin,i%3==0 and white or tint,true)
                 shards[i]={shard,dir*(3+i%4)}
@@ -3094,10 +2983,14 @@ local function refresh()
         entered=nil
         resetInput()
         for _,portal in portals do portal.model:Destroy() end
+        for _,rib in ribs do rib.model:Destroy() end
         if previousControls~=nil then
             guiService.TouchControlsEnabled=previousControls
             previousControls=nil
         end
+        if custom then custom:destroy() custom=nil end
+        waveView:destroy()
+        waveView=nil
         for _,slot in frames do slot.model:Destroy() end
         for _,pool in pools do
             for _,actor in pool do actor.model:Destroy() end
@@ -3105,7 +2998,7 @@ local function refresh()
         end
         scene:Destroy()
         scene=nil
-        table.clear(obstacles) table.clear(ribs) table.clear(portals) table.clear(frames) table.clear(engines)
+        table.clear(ribs) table.clear(portals) table.clear(frames) table.clear(engines)
         c.FieldOfView=oldFov
         c.CFrame,c.Focus,c.CameraType=camCF,camFocus,camType
     end
@@ -3154,7 +3047,7 @@ Run:BindToRenderStep("RocketView",Enum.RenderPriority.Camera.Value+2,function(dt
     local boost=math.min(1,f.x/F.relay)
     local elapsed=F.timeAt(f.x)
     renderGates(f.x,elapsed)
-    renderWaves(f.x,elapsed)
+    renderWaves(f.x,elapsed,dt)
     local outro=ease((f.x-F.length+17)/17)
     local orbit=reduced and 0 or (1-launchMix)*(1-ease(t/1.35)*.8)
     local bob=reduced and 0 or math.sin(t*3)*.22*(1-launchMix)
@@ -3164,13 +3057,16 @@ Run:BindToRenderStep("RocketView",Enum.RenderPriority.Camera.Value+2,function(dt
     followY+=(f.y-followY)*blend
     local pose=base*CF(f.z,f.y+bob,-f.x)*A(pitch,-f.u*.017,roll)
     ship:PivotTo(pose)
-    if not mobile then
+    if not quality and #engines>0 then
         local size=V(.51,.51,1.35+launchMix*1.6+boost*1.35+.26*math.sin(37*t)+outro*2)
         for _,plume in engines do plume.Size=size end
     end
     for _,rib in ribs do
         local d=rib.home+ribSpan*math.max(0,math.ceil((f.x-39-rib.home)/ribSpan))
-        if d~=rib.d then
+        local visible=not quality or d-f.x<=96
+        if visible and not rib.model.Parent then rib.model.Parent=scene end
+        if not visible and rib.model.Parent then rib.model.Parent=nil end
+        if visible and d~=rib.d then
             rib.d=d
             rib.model:PivotTo(base*CF(0,0,-d))
         end
@@ -3179,7 +3075,7 @@ Run:BindToRenderStep("RocketView",Enum.RenderPriority.Camera.Value+2,function(dt
         local ahead=portal.d-f.x
         if ahead>=-18 and ahead<=120 then
             if not portal.model.Parent then portal.model.Parent=scene end
-            if not mobile and not reduced then
+            if not quality and not reduced and ahead<72 then
                 local angle=(portal.d==0 and 1 or -1)*t*.83
                 portal.model:PivotTo(base*CF(0,15,-portal.d)*A(0,0,angle))
             end
@@ -3346,7 +3242,7 @@ for i=1,count do
     end
 end
 local function update()
-    gui.Enabled=not player:GetAttribute("FerryFilm") and not player:GetAttribute("ChoosingLevel")
+    gui.Enabled=not player:GetAttribute("FerryFilm") and not player:GetAttribute("ChoosingLevel") and not player:GetAttribute("HangarOpen")
     if not gui.Enabled then panel.Visible=false end
     title.Text=level==1 and "   TEST   /   Cyber Obby    ⇄" or "   TEST   /   Solar Forge    ⇄"
     local current=player:GetAttribute("Stage")
@@ -3358,7 +3254,7 @@ local function update()
 end
 title.Activated:Connect(function() level=3-level update() end)
 player:GetAttributeChangedSignal("CourseId"):Connect(function() level=player:GetAttribute("CourseId") update() end)
-for _,name in {"Stage","Status","FerryFilm","ChoosingLevel"} do player:GetAttributeChangedSignal(name):Connect(update) end
+for _,name in {"Stage","Status","FerryFilm","ChoosingLevel","HangarOpen"} do player:GetAttributeChangedSignal(name):Connect(update) end
 update()
 local function show() panel.Visible=not panel.Visible end
 toggle.Activated:Connect(show)
@@ -3709,6 +3605,1237 @@ end)
 			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 			<UniqueId name="UniqueId">003e3ae0b8edc5f60b3d5b9600000c6c</UniqueId>
 		</Properties>
+<Item class="Folder" referent="RBX1D1A0C9C75975233AB49606F397DB01C"><Properties><string name="Name">RiftSkins</string></Properties><Item class="ModuleScript" referent="RBX5037E9D4B6545B50AD86D504A5EAFBAB"><Properties><string name="Name">RocketSkins</string><ProtectedString name="Source"><![CDATA[-- Cosmetic renderer for one client-owned visual model. Forward is local -Z.
+-- Mounts no physics and never modifies a player's actual collider or camera.
+local RunService = game:GetService("RunService")
+local fleet = require(script.Parent:WaitForChild("Fleet"))
+local Skins = {count=#fleet, colors={"Original","Ice","Rose","Lime","Amber"}}
+local tints = {false,"52EAFF","FF4997","AAFF52","FFAC38"}
+local Handle = {}
+Handle.__index = Handle
+
+local function valid(n,max)
+    return type(n)=="number" and n>=1 and n<=max and math.floor(n)==n
+end
+function Skins.info(id)
+    assert(valid(id,#fleet),"Unknown skin")
+    local f=fleet[id]
+    return f.name,f.accent,#f.parts
+end
+function Skins.new(parent)
+    assert(RunService:IsClient(),"Use a client visual, never the server hitbox")
+    return setmetatable({parent=assert(parent),pose=CFrame.new(),emitters={},closed=false},Handle)
+end
+function Handle:equip(id,tint)
+    if tint==nil then tint=1 end
+    if self.closed or not valid(id,#fleet) or not valid(tint,#tints) then return false end
+    if self.id~=id then
+        local f=fleet[id]
+        local m=Instance.new("Model")
+        m.Name=f.name
+        local emitters={}
+        for i,v in ipairs(f.parts) do
+            local p=Instance.new(v[1]=="W" and "WedgePart" or "Part")
+            if v[1]=="C" then p.Shape=Enum.PartType.Cylinder end
+            p.Name="Panel"..i
+            p.Anchored=true
+            p.CanCollide=false
+            p.CanTouch=false
+            p.CanQuery=false
+            p.CastShadow=false
+            p.Size=Vector3.new(v[4],v[5],v[6])
+            p.CFrame=CFrame.new(v[7],v[8],v[9],v[10],v[11],v[12],v[13],v[14],v[15],v[16],v[17],v[18])
+            p.Color=Color3.fromHex(v[2])
+            p.Material=v[3]==1 and Enum.Material.Neon or Enum.Material.SmoothPlastic
+            if v[3]==1 then emitters[#emitters+1]={part=p,original=p.Color} end
+            p.Parent=m
+        end
+        -- Explicit pivot avoids an automatic bounding-box center shift between skins.
+        m.WorldPivot=CFrame.new()
+        m:PivotTo(self.pose)
+        if self.model then self.model:Destroy() end
+        self.model,self.emitters,self.id,self.tint=m,emitters,id,nil
+    end
+    if self.tint~=tint then
+        local override=tints[tint] and Color3.fromHex(tints[tint])
+        for _,e in ipairs(self.emitters) do e.part.Color=override or e.original end
+        self.tint=tint
+    end
+    self.model.Parent=self.parent
+    return true
+end
+function Handle:move(at)
+    if self.closed then return end
+    self.pose=at
+    if self.model then self.model:PivotTo(at) end
+end
+function Handle:mount(parent)
+    if self.closed then return end
+    self.parent=assert(parent)
+    if self.model then self.model.Parent=parent end
+end
+function Handle:destroy()
+    if self.closed then return end
+    self.closed=true
+    if self.model then self.model:Destroy() end
+    self.model,self.parent,self.emitters=nil,nil,nil
+end
+return Skins
+]]></ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBX7508A8F3302752B9868CF4C1DFC4A909"><Properties><string name="Name">Fleet</string><ProtectedString name="Source"><![CDATA[-- Generated by build_fleet.py. Rows store primitive type, color, glow, size and CFrame.
+return {
+    {name="Sparrow", accent="96E8FD", parts={
+        {"B","607083",0,1.3,3.8,0.76,0,0,0.55,1,0,0,0,0,1,0,-1,0},
+        {"B","B1B8BC",0,1.21,3.28,0.6,0,0.18,-0.03,1,0,0,0,0,1,0,-1,0},
+        {"W","B1B8BC",0,0.75,0.61,1.83,-0.305,0.09,-2.565,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","B1B8BC",0,0.75,0.61,1.83,0.305,0.09,-2.565,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","304C63",0,0.87,0.48,1.26,0.0,0.72,-1.01,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"W","304C63",0,0.87,0.48,1.12,0.0,0.72,0.18,-1.0,0.0,0.0,0.0,1.0,0.0,-0.0,-0.0,-1.0},
+        {"B","11182C",0,0.9,0.085,0.505,0,0.721,-0.38,1,0,0,0,0,1,0,-1,0},
+        {"B","B1B8BC",0,1.08,1.48,0.33,0,0.45,1.47,1,0,0,0,0,1,0,-1,0},
+        {"C","11182C",0,0.7,1.06,1.06,0,0,2.36,0,-1,0,0,0,1,-1,0,0},
+        {"C","4A5D79",0,0.22,0.928,0.928,0,0,2.66,0,-1,0,0,0,1,-1,0,0},
+        {"C","96E8FD",1,0.16,0.68,0.68,0,0,2.8,0,-1,0,0,0,1,-1,0,0},
+        {"W","607083",0,0.16,0.9,1.4,0.0,1.0,1.53,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"B","B1B8BC",0,2.4,1.28,0.22,-1.72,0,0.55,1,0,0,0,0,1,0,-1,0},
+        {"B","E4884E",0,0.29,1.3,0.24,-2.6,0.006,0.55,1,0,0,0,0,1,0,-1,0},
+        {"B","607083",0,0.76,0.62,0.22,-0.89,0.1,1.85,1,0,0,0,0,1,0,-1,0},
+        {"B","B1B8BC",0,2.4,1.28,0.22,1.72,0,0.55,1,0,0,0,0,1,0,-1,0},
+        {"B","E4884E",0,0.29,1.3,0.24,2.6,0.006,0.55,1,0,0,0,0,1,0,-1,0},
+        {"B","607083",0,0.76,0.62,0.22,0.89,0.1,1.85,1,0,0,0,0,1,0,-1,0},
+    }},
+    {name="Slipstream", accent="30DBFF", parts={
+        {"B","16274A",0,1.3,3.8,0.76,0,0,0.55,1,0,0,0,0,1,0,-1,0},
+        {"B","286DF0",0,1.21,3.28,0.6,0,0.18,-0.03,1,0,0,0,0,1,0,-1,0},
+        {"W","286DF0",0,0.75,0.61,1.83,-0.305,0.09,-2.565,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","286DF0",0,0.75,0.61,1.83,0.305,0.09,-2.565,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","144876",0,0.87,0.48,1.26,0.0,0.72,-1.01,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"W","144876",0,0.87,0.48,1.12,0.0,0.72,0.18,-1.0,0.0,0.0,0.0,1.0,0.0,-0.0,-0.0,-1.0},
+        {"B","11182C",0,0.9,0.085,0.505,0,0.721,-0.38,1,0,0,0,0,1,0,-1,0},
+        {"B","286DF0",0,1.08,1.48,0.33,0,0.45,1.47,1,0,0,0,0,1,0,-1,0},
+        {"C","11182C",0,0.7,1.06,1.06,0,0,2.36,0,-1,0,0,0,1,-1,0,0},
+        {"C","4A5D79",0,0.22,0.928,0.928,0,0,2.66,0,-1,0,0,0,1,-1,0,0},
+        {"C","30DBFF",1,0.16,0.68,0.68,0,0,2.8,0,-1,0,0,0,1,-1,0,0},
+        {"B","F6FBFF",0,0.21,1.46,0.06,0,0.639,1.4,1,0,0,0,0,1,0,-1,0},
+        {"B","11182C",0,0.8,0.125,0.065,0,0.685,1.07,1,0,0,0,0,1,0,-1,0},
+        {"W","286DF0",0,0.26,2.81,2.4,-1.935,0.0,0.1,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"B","F6FBFF",0,0.26,2.882117,0.07,-1.755,0.156,0.365,-0.641889,-0.766797,0.0,0.0,0.0,1.0,-0.766797,0.641889,-0.0},
+        {"B","16274A",0,0.48,1.24,0.51,-1.19,0.17,1.43,1,0,0,0,0,1,0,-1,0},
+        {"W","F6FBFF",0,0.14,0.87,1.29,-1.19,0.805,1.385,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"B","30DBFF",1,0.35,0.12,0.19,-1.19,0.16,2.08,1,0,0,0,0,1,0,-1,0},
+        {"W","286DF0",0,0.26,2.81,2.4,1.935,0.0,0.1,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"B","F6FBFF",0,0.26,2.882117,0.07,1.755,0.156,0.365,-0.641889,0.766797,0.0,0.0,0.0,1.0,0.766797,0.641889,-0.0},
+        {"B","16274A",0,0.48,1.24,0.51,1.19,0.17,1.43,1,0,0,0,0,1,0,-1,0},
+        {"W","F6FBFF",0,0.14,0.87,1.29,1.19,0.805,1.385,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"B","30DBFF",1,0.35,0.12,0.19,1.19,0.16,2.08,1,0,0,0,0,1,0,-1,0},
+    }},
+    {name="Afterburn", accent="FFA033", parts={
+        {"B","2C283E",0,1.3,3.8,0.76,0,0,0.55,1,0,0,0,0,1,0,-1,0},
+        {"B","F0392C",0,1.21,3.28,0.6,0,0.18,-0.03,1,0,0,0,0,1,0,-1,0},
+        {"W","F0392C",0,0.75,0.61,2.27,-0.305,0.09,-2.785,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","F0392C",0,0.75,0.61,2.27,0.305,0.09,-2.785,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","211A35",0,0.87,0.48,1.26,0.0,0.72,-1.01,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"W","211A35",0,0.87,0.48,1.12,0.0,0.72,0.18,-1.0,0.0,0.0,0.0,1.0,0.0,-0.0,-0.0,-1.0},
+        {"B","11182C",0,0.9,0.085,0.505,0,0.721,-0.38,1,0,0,0,0,1,0,-1,0},
+        {"B","F0392C",0,1.08,1.48,0.33,0,0.45,1.47,1,0,0,0,0,1,0,-1,0},
+        {"C","11182C",0,0.7,1.06,1.06,0,0,2.36,0,-1,0,0,0,1,-1,0,0},
+        {"C","4A5D79",0,0.22,0.928,0.928,0,0,2.66,0,-1,0,0,0,1,-1,0,0},
+        {"C","FFA033",1,0.16,0.68,0.68,0,0,2.8,0,-1,0,0,0,1,-1,0,0},
+        {"B","FFD168",0,0.21,1.46,0.06,0,0.639,1.4,1,0,0,0,0,1,0,-1,0},
+        {"B","11182C",0,0.8,0.125,0.065,0,0.685,1.07,1,0,0,0,0,1,0,-1,0},
+        {"W","F0392C",0,0.28,2.91,3.2,-1.915,0.02,0.03,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","2C283E",0,0.23,2.63,0.6,-1.915,0.02,1.95,0.0,-1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,-1.0},
+        {"B","FFD168",0,0.23,3.412477,0.07,-1.775,0.188,0.325,-0.741397,-0.671067,0.0,0.0,0.0,1.0,-0.671067,0.741397,-0.0},
+        {"B","11182C",0,0.085,2.49898,0.07,-1.72,0.19,0.675,-0.740302,-0.672274,0.0,0.0,0.0,1.0,-0.672274,0.740302,-0.0},
+        {"B","F0392C",0,0.29,1.33,0.39,-2.86,0.1,1.605,1.0,0.0,0.0,0.0,0.0,1.0,-0.0,-1.0,-0.0},
+        {"W","2C283E",0,0.14,0.73,1.3,-2.87,0.605,1.59,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"C","2C283E",0,2.21,0.78,0.78,-0.97,0.24,1.3,0,-1,0,0,0,1,-1,0,0},
+        {"C","FFA033",1,0.15,0.58,0.58,-0.97,0.24,2.46,0,-1,0,0,0,1,-1,0,0},
+        {"W","F0392C",0,0.28,2.91,3.2,1.915,0.02,0.03,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","2C283E",0,0.23,2.63,0.6,1.915,0.02,1.95,0.0,1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,-1.0},
+        {"B","FFD168",0,0.23,3.412477,0.07,1.775,0.188,0.325,-0.741397,0.671067,0.0,0.0,0.0,1.0,0.671067,0.741397,-0.0},
+        {"B","11182C",0,0.085,2.49898,0.07,1.72,0.19,0.675,-0.740302,0.672274,0.0,0.0,0.0,1.0,0.672274,0.740302,-0.0},
+        {"B","F0392C",0,0.29,1.33,0.39,2.86,0.1,1.605,1.0,0.0,0.0,0.0,0.0,1.0,-0.0,-1.0,-0.0},
+        {"W","2C283E",0,0.14,0.73,1.3,2.87,0.605,1.59,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"C","2C283E",0,2.21,0.78,0.78,0.97,0.24,1.3,0,-1,0,0,0,1,-1,0,0},
+        {"C","FFA033",1,0.15,0.58,0.58,0.97,0.24,2.46,0,-1,0,0,0,1,-1,0,0},
+    }},
+    {name="Viper", accent="B5FF38", parts={
+        {"B","193037",0,1.3,3.8,0.76,0,0,0.55,1,0,0,0,0,1,0,-1,0},
+        {"B","1C3434",0,1.21,3.28,0.6,0,0.18,-0.03,1,0,0,0,0,1,0,-1,0},
+        {"W","1C3434",0,0.75,0.61,2.27,-0.305,0.09,-2.785,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","1C3434",0,0.75,0.61,2.27,0.305,0.09,-2.785,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","478E44",0,0.87,0.48,1.26,0.0,0.72,-1.01,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"W","478E44",0,0.87,0.48,1.12,0.0,0.72,0.18,-1.0,0.0,0.0,0.0,1.0,0.0,-0.0,-0.0,-1.0},
+        {"B","11182C",0,0.9,0.085,0.505,0,0.721,-0.38,1,0,0,0,0,1,0,-1,0},
+        {"B","1C3434",0,1.08,1.48,0.33,0,0.45,1.47,1,0,0,0,0,1,0,-1,0},
+        {"C","11182C",0,0.7,1.06,1.06,0,0,2.36,0,-1,0,0,0,1,-1,0,0},
+        {"C","99EC32",0,0.22,0.928,0.928,0,0,2.66,0,-1,0,0,0,1,-1,0,0},
+        {"C","B5FF38",1,0.16,0.68,0.68,0,0,2.8,0,-1,0,0,0,1,-1,0,0},
+        {"B","99EC32",0,0.21,1.46,0.06,0,0.639,1.4,1,0,0,0,0,1,0,-1,0},
+        {"B","11182C",0,0.8,0.125,0.065,0,0.685,1.07,1,0,0,0,0,1,0,-1,0},
+        {"B","11182C",0,0.8,0.125,0.065,0,0.685,1.36,1,0,0,0,0,1,0,-1,0},
+        {"B","99EC32",0,0.1,1.991231,0.07,-0.305,0.493,-2.645,0.96925,0.246079,-0.0,0.0,0.0,1.0,0.246079,-0.96925,-0.0},
+        {"B","99EC32",0,0.1,1.991231,0.07,0.305,0.493,-2.645,0.96925,-0.246079,0.0,-0.0,0.0,1.0,-0.246079,-0.96925,-0.0},
+        {"W","193037",0,0.28,2.59,2.47,-1.835,0.0,-0.115,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"B","99EC32",0,0.18,3.253183,0.07,-1.87,0.16,-0.02,-0.694704,-0.719296,0.0,0.0,0.0,1.0,-0.719296,0.694704,-0.0},
+        {"B","1C3434",0,0.73,3.34,0.73,-1.72,0.11,0.14,1,0,0,0,0,1,0,-1,0},
+        {"W","99EC32",0,0.73,0.68,1.47,-1.72,0.11,-2.215,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"B","99EC32",0,0.18,2.96,0.07,-1.72,0.5,-0.05,1,0,0,0,0,1,0,-1,0},
+        {"C","11182C",0,0.52,0.872,0.872,-1.72,0.12,1.96,0,-1,0,0,0,1,-1,0,0},
+        {"C","B5FF38",1,0.16,0.62,0.62,-1.72,0.12,2.29,0,-1,0,0,0,1,-1,0,0},
+        {"W","99EC32",0,0.12,1.03,1.18,-1.72,0.985,1.25,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"B","B5FF38",1,0.102,1.67,0.07,-0.84,0.17,0.215,1.0,0.0,0.0,0.0,0.0,1.0,-0.0,-1.0,-0.0},
+        {"W","193037",0,0.28,2.59,2.47,1.835,0.0,-0.115,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"B","99EC32",0,0.18,3.253183,0.07,1.87,0.16,-0.02,-0.694704,0.719296,0.0,0.0,0.0,1.0,0.719296,0.694704,-0.0},
+        {"B","1C3434",0,0.73,3.34,0.73,1.72,0.11,0.14,1,0,0,0,0,1,0,-1,0},
+        {"W","99EC32",0,0.73,0.68,1.47,1.72,0.11,-2.215,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"B","99EC32",0,0.18,2.96,0.07,1.72,0.5,-0.05,1,0,0,0,0,1,0,-1,0},
+        {"C","11182C",0,0.52,0.872,0.872,1.72,0.12,1.96,0,-1,0,0,0,1,-1,0,0},
+        {"C","B5FF38",1,0.16,0.62,0.62,1.72,0.12,2.29,0,-1,0,0,0,1,-1,0,0},
+        {"W","99EC32",0,0.12,1.03,1.18,1.72,0.985,1.25,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"B","B5FF38",1,0.102,1.67,0.07,0.84,0.17,0.215,1.0,0.0,0.0,0.0,0.0,1.0,-0.0,-1.0,-0.0},
+    }},
+    {name="Glacier", accent="59F9FF", parts={
+        {"B","3359AD",0,1.3,3.8,0.76,0,0,0.55,1,0,0,0,0,1,0,-1,0},
+        {"B","E3FBFF",0,1.21,3.28,0.6,0,0.18,-0.03,1,0,0,0,0,1,0,-1,0},
+        {"W","E3FBFF",0,0.75,0.61,2.27,-0.305,0.09,-2.785,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","E3FBFF",0,0.75,0.61,2.27,0.305,0.09,-2.785,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","1377AE",0,0.87,0.48,1.26,0.0,0.72,-1.01,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"W","1377AE",0,0.87,0.48,1.12,0.0,0.72,0.18,-1.0,0.0,0.0,0.0,1.0,0.0,-0.0,-0.0,-1.0},
+        {"B","11182C",0,0.9,0.085,0.505,0,0.721,-0.38,1,0,0,0,0,1,0,-1,0},
+        {"B","E3FBFF",0,1.08,1.48,0.33,0,0.45,1.47,1,0,0,0,0,1,0,-1,0},
+        {"C","11182C",0,0.7,1.06,1.06,0,0,2.36,0,-1,0,0,0,1,-1,0,0},
+        {"C","66CDF8",0,0.22,0.928,0.928,0,0,2.66,0,-1,0,0,0,1,-1,0,0},
+        {"C","59F9FF",1,0.16,0.68,0.68,0,0,2.8,0,-1,0,0,0,1,-1,0,0},
+        {"B","66CDF8",0,0.21,1.46,0.06,0,0.639,1.4,1,0,0,0,0,1,0,-1,0},
+        {"B","11182C",0,0.8,0.125,0.065,0,0.685,1.07,1,0,0,0,0,1,0,-1,0},
+        {"B","11182C",0,0.8,0.125,0.065,0,0.685,1.36,1,0,0,0,0,1,0,-1,0},
+        {"B","66CDF8",0,0.1,1.991231,0.07,-0.305,0.493,-2.645,0.96925,0.246079,-0.0,0.0,0.0,1.0,0.246079,-0.96925,-0.0},
+        {"B","66CDF8",0,0.1,1.991231,0.07,0.305,0.493,-2.645,0.96925,-0.246079,0.0,-0.0,0.0,1.0,-0.246079,-0.96925,-0.0},
+        {"W","3359AD",0,0.28,2.99,4.13,-1.965,0.01,0.165,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","E3FBFF",0,0.14,2.49,3.24,-1.755,0.19,0.02,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","66CDF8",0,0.13,1.34,1.59,-2.43,0.24,1.015,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"B","59F9FF",1,0.106,4.642209,0.07,-2.005,0.335,0.31,-0.805651,-0.59239,0.0,0.0,0.0,1.0,-0.59239,0.805651,-0.0},
+        {"B","E3FBFF",0,0.54,3.43,0.59,-0.94,0.21,0.905,1.0,0.0,0.0,0.0,0.0,1.0,-0.0,-1.0,-0.0},
+        {"W","66CDF8",0,0.21,1.17,2.06,-0.94,1.065,1.46,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"W","E3FBFF",0,0.14,0.73,1.3,-2.82,0.625,1.56,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"B","59F9FF",1,0.37,0.17,0.33,-0.94,0.26,2.645,1.0,0.0,0.0,0.0,0.0,1.0,-0.0,-1.0,-0.0},
+        {"B","66CDF8",0,0.145,1.79,0.07,-1.41,0.29,0.695,1.0,0.0,0.0,0.0,0.0,1.0,-0.0,-1.0,-0.0},
+        {"W","3359AD",0,0.28,2.99,4.13,1.965,0.01,0.165,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","E3FBFF",0,0.14,2.49,3.24,1.755,0.19,0.02,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","66CDF8",0,0.13,1.34,1.59,2.43,0.24,1.015,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"B","59F9FF",1,0.106,4.642209,0.07,2.005,0.335,0.31,-0.805651,0.59239,0.0,0.0,0.0,1.0,0.59239,0.805651,-0.0},
+        {"B","E3FBFF",0,0.54,3.43,0.59,0.94,0.21,0.905,1.0,0.0,0.0,0.0,0.0,1.0,-0.0,-1.0,-0.0},
+        {"W","66CDF8",0,0.21,1.17,2.06,0.94,1.065,1.46,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"W","E3FBFF",0,0.14,0.73,1.3,2.82,0.625,1.56,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"B","59F9FF",1,0.37,0.17,0.33,0.94,0.26,2.645,1.0,0.0,0.0,0.0,0.0,1.0,-0.0,-1.0,-0.0},
+        {"B","66CDF8",0,0.145,1.79,0.07,1.41,0.29,0.695,1.0,0.0,0.0,0.0,0.0,1.0,-0.0,-1.0,-0.0},
+    }},
+    {name="Void Ray", accent="FF39E4", parts={
+        {"B","291840",0,1.3,3.8,0.76,0,0,0.55,1,0,0,0,0,1,0,-1,0},
+        {"B","712ED0",0,1.21,3.28,0.6,0,0.18,-0.03,1,0,0,0,0,1,0,-1,0},
+        {"W","712ED0",0,0.75,0.61,2.27,-0.305,0.09,-2.785,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","712ED0",0,0.75,0.61,2.27,0.305,0.09,-2.785,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","3C1678",0,0.87,0.48,1.26,0.0,0.72,-1.01,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"W","3C1678",0,0.87,0.48,1.12,0.0,0.72,0.18,-1.0,0.0,0.0,0.0,1.0,0.0,-0.0,-0.0,-1.0},
+        {"B","11182C",0,0.9,0.085,0.505,0,0.721,-0.38,1,0,0,0,0,1,0,-1,0},
+        {"B","712ED0",0,1.08,1.48,0.33,0,0.45,1.47,1,0,0,0,0,1,0,-1,0},
+        {"C","11182C",0,0.7,1.06,1.06,0,0,2.36,0,-1,0,0,0,1,-1,0,0},
+        {"C","E47CFF",0,0.22,0.928,0.928,0,0,2.66,0,-1,0,0,0,1,-1,0,0},
+        {"C","FF39E4",1,0.16,0.68,0.68,0,0,2.8,0,-1,0,0,0,1,-1,0,0},
+        {"B","E47CFF",0,0.21,1.46,0.06,0,0.639,1.4,1,0,0,0,0,1,0,-1,0},
+        {"B","11182C",0,0.8,0.125,0.065,0,0.685,1.07,1,0,0,0,0,1,0,-1,0},
+        {"B","11182C",0,0.8,0.125,0.065,0,0.685,1.36,1,0,0,0,0,1,0,-1,0},
+        {"B","11182C",0,0.8,0.125,0.065,0,0.685,1.65,1,0,0,0,0,1,0,-1,0},
+        {"B","E47CFF",0,0.1,1.991231,0.07,-0.305,0.493,-2.645,0.96925,0.246079,-0.0,0.0,0.0,1.0,0.246079,-0.96925,-0.0},
+        {"B","E47CFF",0,0.1,1.991231,0.07,0.305,0.493,-2.645,0.96925,-0.246079,0.0,-0.0,0.0,1.0,-0.246079,-0.96925,-0.0},
+        {"W","712ED0",0,0.37,2.87,3.08,-1.945,0.0,-0.21,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","291840",0,0.32,2.82,1.21,-1.97,0.0,1.915,0.0,-1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,-1.0},
+        {"W","E47CFF",0,0.25,1.04,2.89,-2.76,0.12,-0.095,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"B","FF39E4",1,0.125,2.82,0.07,-3.31,0.25,-0.1,1.0,0.0,0.0,0.0,0.0,1.0,-0.0,-1.0,-0.0},
+        {"B","E47CFF",0,0.21,2.759366,0.07,-1.635,0.245,-0.4,-0.761044,-0.6487,0.0,0.0,0.0,1.0,-0.6487,0.761044,-0.0},
+        {"B","FF39E4",1,0.13,2.422664,0.07,-1.88,0.203,1.855,0.400386,-0.916347,0.0,-0.0,0.0,1.0,-0.916347,-0.400386,-0.0},
+        {"C","291840",0,2.9,0.9,0.9,-1.2,0.33,1.12,0,-1,0,0,0,1,-1,0,0},
+        {"C","E47CFF",0,0.32,0.98,0.98,-1.2,0.33,2.48,0,-1,0,0,0,1,-1,0,0},
+        {"C","FF39E4",1,0.19,0.68,0.68,-1.2,0.33,2.71,0,-1,0,0,0,1,-1,0,0},
+        {"W","712ED0",0,0.19,0.8,2.31,-1.18,1.12,1.075,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"B","FF39E4",1,0.093,1.47,0.07,-0.74,0.263,-0.245,1.0,0.0,0.0,0.0,0.0,1.0,-0.0,-1.0,-0.0},
+        {"W","712ED0",0,0.37,2.87,3.08,1.945,0.0,-0.21,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","291840",0,0.32,2.82,1.21,1.97,0.0,1.915,0.0,1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,-1.0},
+        {"W","E47CFF",0,0.25,1.04,2.89,2.76,0.12,-0.095,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"B","FF39E4",1,0.125,2.82,0.07,3.31,0.25,-0.1,1.0,0.0,0.0,0.0,0.0,1.0,-0.0,-1.0,-0.0},
+        {"B","E47CFF",0,0.21,2.759366,0.07,1.635,0.245,-0.4,-0.761044,0.6487,0.0,0.0,0.0,1.0,0.6487,0.761044,-0.0},
+        {"B","FF39E4",1,0.13,2.422664,0.07,1.88,0.203,1.855,0.400386,0.916347,-0.0,0.0,0.0,1.0,0.916347,-0.400386,-0.0},
+        {"C","291840",0,2.9,0.9,0.9,1.2,0.33,1.12,0,-1,0,0,0,1,-1,0,0},
+        {"C","E47CFF",0,0.32,0.98,0.98,1.2,0.33,2.48,0,-1,0,0,0,1,-1,0,0},
+        {"C","FF39E4",1,0.19,0.68,0.68,1.2,0.33,2.71,0,-1,0,0,0,1,-1,0,0},
+        {"W","712ED0",0,0.19,0.8,2.31,1.18,1.12,1.075,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"B","FF39E4",1,0.093,1.47,0.07,0.74,0.263,-0.245,1.0,0.0,0.0,0.0,0.0,1.0,-0.0,-1.0,-0.0},
+    }},
+    {name="Solar Flare", accent="FFE657", parts={
+        {"B","611B32",0,1.3,3.8,0.76,0,0,0.55,1,0,0,0,0,1,0,-1,0},
+        {"B","E83618",0,1.21,3.28,0.6,0,0.18,-0.03,1,0,0,0,0,1,0,-1,0},
+        {"W","E83618",0,0.75,0.61,2.27,-0.305,0.09,-2.785,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","E83618",0,0.75,0.61,2.27,0.305,0.09,-2.785,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","76212B",0,0.87,0.48,1.26,0.0,0.72,-1.01,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"W","76212B",0,0.87,0.48,1.12,0.0,0.72,0.18,-1.0,0.0,0.0,0.0,1.0,0.0,-0.0,-0.0,-1.0},
+        {"B","11182C",0,0.9,0.085,0.505,0,0.721,-0.38,1,0,0,0,0,1,0,-1,0},
+        {"B","E83618",0,1.08,1.48,0.33,0,0.45,1.47,1,0,0,0,0,1,0,-1,0},
+        {"C","11182C",0,0.7,1.06,1.06,0,0,2.36,0,-1,0,0,0,1,-1,0,0},
+        {"C","FF9F1F",0,0.22,0.928,0.928,0,0,2.66,0,-1,0,0,0,1,-1,0,0},
+        {"C","FFE657",1,0.16,0.68,0.68,0,0,2.8,0,-1,0,0,0,1,-1,0,0},
+        {"B","FF9F1F",0,0.21,1.46,0.06,0,0.639,1.4,1,0,0,0,0,1,0,-1,0},
+        {"B","11182C",0,0.8,0.125,0.065,0,0.685,1.07,1,0,0,0,0,1,0,-1,0},
+        {"B","11182C",0,0.8,0.125,0.065,0,0.685,1.36,1,0,0,0,0,1,0,-1,0},
+        {"B","11182C",0,0.8,0.125,0.065,0,0.685,1.65,1,0,0,0,0,1,0,-1,0},
+        {"B","FF9F1F",0,0.1,1.991231,0.07,-0.305,0.493,-2.645,0.96925,0.246079,-0.0,0.0,0.0,1.0,0.246079,-0.96925,-0.0},
+        {"B","FF9F1F",0,0.1,1.991231,0.07,0.305,0.493,-2.645,0.96925,-0.246079,0.0,-0.0,0.0,1.0,-0.246079,-0.96925,-0.0},
+        {"W","611B32",0,0.31,2.93,3.3,-1.975,-0.06,0.09,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","E83618",0,0.29,2.84,2.57,-1.97,0.015,0.305,0.0,-1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,-1.0},
+        {"W","E83618",0,0.28,2.58,1.25,-1.88,0.016,-1.345,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","611B32",0,0.24,2.67,1.76,-2.035,-0.015,0.59,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","FF9F1F",0,0.15,1.18,1.74,-3.19,0.78,0.58,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"B","FF9F1F",0,0.39,2.681567,0.26,-1.94,0.19,-1.46,0.380375,-0.924832,0.0,-0.0,0.0,1.0,-0.924832,-0.380375,-0.0},
+        {"B","FFE657",1,0.12,2.681567,0.07,-1.94,0.348,-1.46,0.380375,-0.924832,0.0,-0.0,0.0,1.0,-0.924832,-0.380375,-0.0},
+        {"B","E83618",0,0.39,2.51231,0.26,-2.11,0.19,-0.095,0.203,-0.979179,0.0,-0.0,0.0,1.0,-0.979179,-0.203,-0.0},
+        {"B","FFE657",1,0.12,2.51231,0.07,-2.11,0.348,-0.095,0.203,-0.979179,0.0,-0.0,0.0,1.0,-0.979179,-0.203,-0.0},
+        {"B","FF9F1F",0,0.39,2.44,0.26,-2.28,0.19,1.27,0.0,-1.0,0.0,-0.0,0.0,1.0,-1.0,-0.0,-0.0},
+        {"B","FFE657",1,0.12,2.44,0.07,-2.28,0.348,1.27,0.0,-1.0,0.0,-0.0,0.0,1.0,-1.0,-0.0,-0.0},
+        {"B","E83618",0,0.63,3.52,0.62,-0.91,0.36,1.03,1,0,0,0,0,1,0,-1,0},
+        {"W","FF9F1F",0,0.19,1.19,2.61,-0.91,1.235,1.405,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"C","611B32",0,0.37,0.86,0.86,-0.91,0.35,2.8,0,-1,0,0,0,1,-1,0,0},
+        {"C","FFE657",1,0.22,0.58,0.58,-0.91,0.35,3.04,0,-1,0,0,0,1,-1,0,0},
+        {"W","FF9F1F",0,0.17,0.81,1.65,-0.955,0.1,-1.915,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","611B32",0,0.31,2.93,3.3,1.975,-0.06,0.09,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","E83618",0,0.29,2.84,2.57,1.97,0.015,0.305,0.0,1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,-1.0},
+        {"W","E83618",0,0.28,2.58,1.25,1.88,0.016,-1.345,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","611B32",0,0.24,2.67,1.76,2.035,-0.015,0.59,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","FF9F1F",0,0.15,1.18,1.74,3.19,0.78,0.58,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"B","FF9F1F",0,0.39,2.681567,0.26,1.94,0.19,-1.46,0.380375,0.924832,-0.0,0.0,0.0,1.0,0.924832,-0.380375,-0.0},
+        {"B","FFE657",1,0.12,2.681567,0.07,1.94,0.348,-1.46,0.380375,0.924832,-0.0,0.0,0.0,1.0,0.924832,-0.380375,-0.0},
+        {"B","E83618",0,0.39,2.51231,0.26,2.11,0.19,-0.095,0.203,0.979179,-0.0,0.0,0.0,1.0,0.979179,-0.203,-0.0},
+        {"B","FFE657",1,0.12,2.51231,0.07,2.11,0.348,-0.095,0.203,0.979179,-0.0,0.0,0.0,1.0,0.979179,-0.203,-0.0},
+        {"B","FF9F1F",0,0.39,2.44,0.26,2.28,0.19,1.27,0.0,1.0,-0.0,0.0,0.0,1.0,1.0,-0.0,-0.0},
+        {"B","FFE657",1,0.12,2.44,0.07,2.28,0.348,1.27,0.0,1.0,-0.0,0.0,0.0,1.0,1.0,-0.0,-0.0},
+        {"B","E83618",0,0.63,3.52,0.62,0.91,0.36,1.03,1,0,0,0,0,1,0,-1,0},
+        {"W","FF9F1F",0,0.19,1.19,2.61,0.91,1.235,1.405,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"C","611B32",0,0.37,0.86,0.86,0.91,0.35,2.8,0,-1,0,0,0,1,-1,0,0},
+        {"C","FFE657",1,0.22,0.58,0.58,0.91,0.35,3.04,0,-1,0,0,0,1,-1,0,0},
+        {"W","FF9F1F",0,0.17,0.81,1.65,0.955,0.1,-1.915,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+    }},
+    {name="Eclipse", accent="54FFF4", parts={
+        {"B","5147B9",0,1.3,3.8,0.76,0,0,0.55,1,0,0,0,0,1,0,-1,0},
+        {"B","202044",0,1.21,3.28,0.6,0,0.18,-0.03,1,0,0,0,0,1,0,-1,0},
+        {"W","202044",0,0.75,0.61,2.27,-0.305,0.09,-2.785,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","202044",0,0.75,0.61,2.27,0.305,0.09,-2.785,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","B148F7",0,0.87,0.48,1.26,0.0,0.72,-1.01,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"W","B148F7",0,0.87,0.48,1.12,0.0,0.72,0.18,-1.0,0.0,0.0,0.0,1.0,0.0,-0.0,-0.0,-1.0},
+        {"B","11182C",0,0.9,0.085,0.505,0,0.721,-0.38,1,0,0,0,0,1,0,-1,0},
+        {"B","202044",0,1.08,1.48,0.33,0,0.45,1.47,1,0,0,0,0,1,0,-1,0},
+        {"C","11182C",0,0.7,1.06,1.06,0,0,2.36,0,-1,0,0,0,1,-1,0,0},
+        {"C","17DFEF",0,0.22,0.928,0.928,0,0,2.66,0,-1,0,0,0,1,-1,0,0},
+        {"C","54FFF4",1,0.16,0.68,0.68,0,0,2.8,0,-1,0,0,0,1,-1,0,0},
+        {"B","17DFEF",0,0.21,1.46,0.06,0,0.639,1.4,1,0,0,0,0,1,0,-1,0},
+        {"B","11182C",0,0.8,0.125,0.065,0,0.685,1.07,1,0,0,0,0,1,0,-1,0},
+        {"B","11182C",0,0.8,0.125,0.065,0,0.685,1.36,1,0,0,0,0,1,0,-1,0},
+        {"B","11182C",0,0.8,0.125,0.065,0,0.685,1.65,1,0,0,0,0,1,0,-1,0},
+        {"B","17DFEF",0,0.1,1.991231,0.07,-0.305,0.493,-2.645,0.96925,0.246079,-0.0,0.0,0.0,1.0,0.246079,-0.96925,-0.0},
+        {"B","17DFEF",0,0.1,1.991231,0.07,0.305,0.493,-2.645,0.96925,-0.246079,0.0,-0.0,0.0,1.0,-0.246079,-0.96925,-0.0},
+        {"W","5147B9",0,0.32,2.71,3.22,-1.895,0.04,0.06,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","202044",0,0.26,2.52,2.8,-1.81,0.2,0.06,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","17DFEF",0,0.26,0.84,2.2,-2.55,0.14,0.46,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"B","54FFF4",1,0.095,2.14,0.07,-2.98,0.31,0.46,-1.0,0.0,0.0,0.0,0.0,1.0,-0.0,1.0,-0.0},
+        {"B","54FFF4",1,0.106,2.962735,0.07,-1.655,0.35,0.315,-0.786435,-0.617672,0.0,0.0,0.0,1.0,-0.617672,0.786435,-0.0},
+        {"B","202044",0,0.51,2.638939,0.37,-2.16,0.23,1.78,0.431992,0.901878,-0.0,0.0,0.0,1.0,0.901878,-0.431992,-0.0},
+        {"B","B148F7",1,0.21,2.545211,0.07,-2.19,0.45,1.805,0.428255,0.903658,-0.0,0.0,0.0,1.0,0.903658,-0.428255,-0.0},
+        {"B","5147B9",0,0.61,4.54,0.66,-1.21,0.39,0.24,1,0,0,0,0,1,0,-1,0},
+        {"W","202044",0,0.61,0.67,1.29,-1.21,0.395,-2.615,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"B","17DFEF",0,0.14,3.43,0.085,-1.21,0.76,-0.26,1,0,0,0,0,1,0,-1,0},
+        {"W","202044",0,0.19,1.08,2.2,-1.21,1.24,1.33,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"B","54FFF4",1,0.16,2.486765,0.08,-1.21,1.27,1.33,1.0,0.0,0.0,0.0,-0.434299,0.900769,0.0,-0.900769,-0.434299},
+        {"C","11182C",0,0.44,0.94,0.94,-1.21,0.37,2.57,0,-1,0,0,0,1,-1,0,0},
+        {"C","54FFF4",1,0.18,0.72,0.72,-1.21,0.37,2.83,0,-1,0,0,0,1,-1,0,0},
+        {"C","B148F7",1,0.14,0.49,0.49,-1.21,0.37,3.04,0,-1,0,0,0,1,-1,0,0},
+        {"C","B148F7",1,0.14,0.27,0.27,-1.21,0.37,3.37,0,-1,0,0,0,1,-1,0,0},
+        {"W","5147B9",0,0.32,2.71,3.22,1.895,0.04,0.06,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","202044",0,0.26,2.52,2.8,1.81,0.2,0.06,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","17DFEF",0,0.26,0.84,2.2,2.55,0.14,0.46,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"B","54FFF4",1,0.095,2.14,0.07,2.98,0.31,0.46,-1.0,0.0,0.0,0.0,0.0,1.0,-0.0,1.0,-0.0},
+        {"B","54FFF4",1,0.106,2.962735,0.07,1.655,0.35,0.315,-0.786435,0.617672,0.0,0.0,0.0,1.0,0.617672,0.786435,-0.0},
+        {"B","202044",0,0.51,2.638939,0.37,2.16,0.23,1.78,0.431992,-0.901878,0.0,-0.0,0.0,1.0,-0.901878,-0.431992,-0.0},
+        {"B","B148F7",1,0.21,2.545211,0.07,2.19,0.45,1.805,0.428255,-0.903658,0.0,-0.0,0.0,1.0,-0.903658,-0.428255,-0.0},
+        {"B","5147B9",0,0.61,4.54,0.66,1.21,0.39,0.24,1,0,0,0,0,1,0,-1,0},
+        {"W","202044",0,0.61,0.67,1.29,1.21,0.395,-2.615,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"B","17DFEF",0,0.14,3.43,0.085,1.21,0.76,-0.26,1,0,0,0,0,1,0,-1,0},
+        {"W","202044",0,0.19,1.08,2.2,1.21,1.24,1.33,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"B","54FFF4",1,0.16,2.486765,0.08,1.21,1.27,1.33,1.0,0.0,0.0,0.0,-0.434299,0.900769,0.0,-0.900769,-0.434299},
+        {"C","11182C",0,0.44,0.94,0.94,1.21,0.37,2.57,0,-1,0,0,0,1,-1,0,0},
+        {"C","54FFF4",1,0.18,0.72,0.72,1.21,0.37,2.83,0,-1,0,0,0,1,-1,0,0},
+        {"C","B148F7",1,0.14,0.49,0.49,1.21,0.37,3.04,0,-1,0,0,0,1,-1,0,0},
+        {"C","B148F7",1,0.14,0.27,0.27,1.21,0.37,3.37,0,-1,0,0,0,1,-1,0,0},
+    }},
+    {name="Seraph", accent="FFF296", parts={
+        {"B","27213B",0,1.3,3.8,0.76,0,0,0.55,1,0,0,0,0,1,0,-1,0},
+        {"B","FFF2D7",0,1.21,3.28,0.6,0,0.18,-0.03,1,0,0,0,0,1,0,-1,0},
+        {"W","FFF2D7",0,0.75,0.61,2.27,-0.305,0.09,-2.785,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","FFF2D7",0,0.75,0.61,2.27,0.305,0.09,-2.785,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","139DAB",0,0.87,0.48,1.26,0.0,0.72,-1.01,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"W","139DAB",0,0.87,0.48,1.12,0.0,0.72,0.18,-1.0,0.0,0.0,0.0,1.0,0.0,-0.0,-0.0,-1.0},
+        {"B","11182C",0,0.9,0.085,0.505,0,0.721,-0.38,1,0,0,0,0,1,0,-1,0},
+        {"B","FFF2D7",0,1.08,1.48,0.33,0,0.45,1.47,1,0,0,0,0,1,0,-1,0},
+        {"C","11182C",0,0.7,1.06,1.06,0,0,2.36,0,-1,0,0,0,1,-1,0,0},
+        {"C","DD962A",0,0.22,0.928,0.928,0,0,2.66,0,-1,0,0,0,1,-1,0,0},
+        {"C","FFF296",1,0.16,0.68,0.68,0,0,2.8,0,-1,0,0,0,1,-1,0,0},
+        {"B","DD962A",0,0.21,1.46,0.06,0,0.639,1.4,1,0,0,0,0,1,0,-1,0},
+        {"B","11182C",0,0.8,0.125,0.065,0,0.685,1.07,1,0,0,0,0,1,0,-1,0},
+        {"B","11182C",0,0.8,0.125,0.065,0,0.685,1.36,1,0,0,0,0,1,0,-1,0},
+        {"B","11182C",0,0.8,0.125,0.065,0,0.685,1.65,1,0,0,0,0,1,0,-1,0},
+        {"B","DD962A",0,0.1,1.991231,0.07,-0.305,0.493,-2.645,0.96925,0.246079,-0.0,0.0,0.0,1.0,0.246079,-0.96925,-0.0},
+        {"B","DD962A",0,0.1,1.991231,0.07,0.305,0.493,-2.645,0.96925,-0.246079,0.0,-0.0,0.0,1.0,-0.246079,-0.96925,-0.0},
+        {"W","27213B",0,0.3,2.93,3.38,-2.025,-0.02,-0.05,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","DD962A",0,0.17,0.94,1.55,-0.98,0.14,-1.795,0.0,-1.0,0.0,1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"B","DD962A",0,0.65,3.813673,0.28,-2.075,0.22,-0.28,-0.681757,-0.731578,0.0,0.0,0.0,1.0,-0.731578,0.681757,-0.0},
+        {"B","FFF2D7",0,0.44,3.813673,0.22,-2.075,0.34,-0.28,-0.681757,-0.731578,0.0,0.0,0.0,1.0,-0.731578,0.681757,-0.0},
+        {"B","FFF296",1,0.104,3.594885,0.07,-2.15,0.48,-0.2,-0.678742,-0.734377,0.0,0.0,0.0,1.0,-0.734377,0.678742,-0.0},
+        {"B","DD962A",0,0.65,3.568767,0.28,-1.94,0.22,0.705,-0.787387,-0.616459,0.0,0.0,0.0,1.0,-0.616459,0.787387,-0.0},
+        {"B","FFF2D7",0,0.44,3.568767,0.22,-1.94,0.34,0.705,-0.787387,-0.616459,0.0,0.0,0.0,1.0,-0.616459,0.787387,-0.0},
+        {"B","FFF296",1,0.104,3.350373,0.07,-2.015,0.48,0.785,-0.790957,-0.611872,0.0,0.0,0.0,1.0,-0.611872,0.790957,-0.0},
+        {"B","DD962A",0,0.65,3.422353,0.28,-1.805,0.22,1.69,-0.882434,-0.470437,0.0,0.0,0.0,1.0,-0.470437,0.882434,-0.0},
+        {"B","FFF2D7",0,0.44,3.422353,0.22,-1.805,0.34,1.69,-0.882434,-0.470437,0.0,0.0,0.0,1.0,-0.470437,0.882434,-0.0},
+        {"B","FFF296",1,0.104,3.211106,0.07,-1.88,0.48,1.77,-0.890659,-0.454672,0.0,0.0,0.0,1.0,-0.454672,0.890659,-0.0},
+        {"B","DD962A",0,0.62,3.8,0.61,-0.93,0.34,0.7,1,0,0,0,0,1,0,-1,0},
+        {"B","27213B",0,0.41,3.55,0.12,-0.93,0.67,0.77,1,0,0,0,0,1,0,-1,0},
+        {"W","FFF2D7",0,0.22,1.05,2.15,-0.93,1.255,1.425,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"B","DD962A",0,0.26,2.433043,0.108,-0.93,1.27,1.455,1.0,0.0,0.0,0.0,-0.435668,0.900107,0.0,-0.900107,-0.435668},
+        {"C","11182C",0,0.51,0.92,0.92,-0.93,0.36,2.61,0,-1,0,0,0,1,-1,0,0},
+        {"C","DD962A",0,0.18,0.82,0.82,-0.93,0.36,2.84,0,-1,0,0,0,1,-1,0,0},
+        {"C","FFF296",1,0.15,0.64,0.64,-0.93,0.36,2.97,0,-1,0,0,0,1,-1,0,0},
+        {"B","DD962A",0,0.14,2.140023,0.07,-0.515,0.56,-0.25,0.999989,-0.004673,0.0,-0.0,0.0,1.0,-0.004673,-0.999989,-0.0},
+        {"W","27213B",0,0.3,2.93,3.38,2.025,-0.02,-0.05,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"W","DD962A",0,0.17,0.94,1.55,0.98,0.14,-1.795,0.0,1.0,0.0,-1.0,0.0,0.0,-0.0,-0.0,1.0},
+        {"B","DD962A",0,0.65,3.813673,0.28,2.075,0.22,-0.28,-0.681757,0.731578,0.0,0.0,0.0,1.0,0.731578,0.681757,-0.0},
+        {"B","FFF2D7",0,0.44,3.813673,0.22,2.075,0.34,-0.28,-0.681757,0.731578,0.0,0.0,0.0,1.0,0.731578,0.681757,-0.0},
+        {"B","FFF296",1,0.104,3.594885,0.07,2.15,0.48,-0.2,-0.678742,0.734377,0.0,0.0,0.0,1.0,0.734377,0.678742,-0.0},
+        {"B","DD962A",0,0.65,3.568767,0.28,1.94,0.22,0.705,-0.787387,0.616459,0.0,0.0,0.0,1.0,0.616459,0.787387,-0.0},
+        {"B","FFF2D7",0,0.44,3.568767,0.22,1.94,0.34,0.705,-0.787387,0.616459,0.0,0.0,0.0,1.0,0.616459,0.787387,-0.0},
+        {"B","FFF296",1,0.104,3.350373,0.07,2.015,0.48,0.785,-0.790957,0.611872,0.0,0.0,0.0,1.0,0.611872,0.790957,-0.0},
+        {"B","DD962A",0,0.65,3.422353,0.28,1.805,0.22,1.69,-0.882434,0.470437,0.0,0.0,0.0,1.0,0.470437,0.882434,-0.0},
+        {"B","FFF2D7",0,0.44,3.422353,0.22,1.805,0.34,1.69,-0.882434,0.470437,0.0,0.0,0.0,1.0,0.470437,0.882434,-0.0},
+        {"B","FFF296",1,0.104,3.211106,0.07,1.88,0.48,1.77,-0.890659,0.454672,0.0,0.0,0.0,1.0,0.454672,0.890659,-0.0},
+        {"B","DD962A",0,0.62,3.8,0.61,0.93,0.34,0.7,1,0,0,0,0,1,0,-1,0},
+        {"B","27213B",0,0.41,3.55,0.12,0.93,0.67,0.77,1,0,0,0,0,1,0,-1,0},
+        {"W","FFF2D7",0,0.22,1.05,2.15,0.93,1.255,1.425,1.0,0.0,0.0,-0.0,1.0,0.0,-0.0,-0.0,1.0},
+        {"B","DD962A",0,0.26,2.433043,0.108,0.93,1.27,1.455,1.0,0.0,0.0,0.0,-0.435668,0.900107,0.0,-0.900107,-0.435668},
+        {"C","11182C",0,0.51,0.92,0.92,0.93,0.36,2.61,0,-1,0,0,0,1,-1,0,0},
+        {"C","DD962A",0,0.18,0.82,0.82,0.93,0.36,2.84,0,-1,0,0,0,1,-1,0,0},
+        {"C","FFF296",1,0.15,0.64,0.64,0.93,0.36,2.97,0,-1,0,0,0,1,-1,0,0},
+        {"B","DD962A",0,0.14,2.140023,0.07,0.515,0.56,-0.25,0.999989,0.004673,-0.0,0.0,0.0,1.0,0.004673,-0.999989,-0.0},
+        {"B","FFF296",1,0.128,0.937701,0.128,1.558131,1.74,1.4725,0.889268,-0.238602,0.390219,-0.0,0.85315,0.521665,-0.457386,-0.4639,0.75868},
+        {"B","FFF296",1,0.128,0.904446,0.128,1.140631,2.43282,1.095779,0.462021,-0.675842,0.574259,-0.0,0.647513,0.762054,-0.886869,-0.352085,0.299165},
+        {"B","FFF296",1,0.128,0.86992,0.128,0.4175,2.83282,0.878279,0.13825,-0.959858,0.244047,-0.0,0.246413,0.969165,-0.990397,-0.133987,0.034067},
+        {"B","FFF296",1,0.128,0.86992,0.128,-0.4175,2.83282,0.878279,-0.13825,-0.959858,-0.244047,0.0,-0.246413,0.969165,-0.990397,0.133987,0.034067},
+        {"B","FFF296",1,0.128,0.904446,0.128,-1.140631,2.43282,1.095779,-0.462021,-0.675842,-0.574259,0.0,-0.647513,0.762054,-0.886869,0.352085,0.299165},
+        {"B","FFF296",1,0.128,0.937701,0.128,-1.558131,1.74,1.4725,-0.889268,-0.238602,-0.390219,0.0,-0.85315,0.521665,-0.457386,0.4639,0.75868},
+        {"B","FFF296",1,0.128,0.937701,0.128,-1.558131,0.94,1.9075,-0.889268,0.238602,0.390219,0.0,-0.85315,0.521665,0.457386,0.4639,0.75868},
+        {"B","FFF296",1,0.128,0.904446,0.128,-1.140631,0.24718,2.284221,-0.462021,0.675842,0.574259,0.0,-0.647513,0.762054,0.886869,0.352085,0.299165},
+        {"B","FFF296",1,0.128,0.86992,0.128,-0.4175,-0.15282,2.501721,-0.13825,0.959858,0.244047,0.0,-0.246413,0.969165,0.990397,0.133987,0.034067},
+        {"B","FFF296",1,0.128,0.86992,0.128,0.4175,-0.15282,2.501721,0.13825,0.959858,-0.244047,0.0,0.246413,0.969165,0.990397,-0.133987,0.034067},
+        {"B","FFF296",1,0.128,0.904446,0.128,1.140631,0.24718,2.284221,0.462021,0.675842,-0.574259,0.0,0.647513,0.762054,0.886869,-0.352085,0.299165},
+        {"B","FFF296",1,0.128,0.937701,0.128,1.558131,0.94,1.9075,0.889268,0.238602,-0.390219,0.0,0.85315,0.521665,0.457386,-0.4639,0.75868},
+        {"B","DD962A",0,0.28,0.26,0.85,0,2.97,0.8,1,0,0,0,0,1,0,-1,0},
+        {"B","139DAB",1,0.31,0.16,0.34,0,2.98,0.99,1,0,0,0,0,1,0,-1,0},
+        {"B","DD962A",0,0.146,0.425323,0.146,-0.27,3.09,0.765,0.099504,-0.705346,0.701845,-0.0,0.705346,0.708864,-0.995037,-0.070535,0.070185},
+        {"B","DD962A",0,0.146,0.425323,0.146,0.27,3.09,0.765,0.099504,0.705346,-0.701845,0.0,0.705346,0.708864,0.995037,-0.070535,0.070185},
+    }},
+}
+]]></ProtectedString></Properties></Item>
+</Item>
+
+<Item class="ModuleScript" referent="RBX3092F23C1B9D50BFB6F769E352C64BE1"><Properties><string name="Name">FlightWindow</string><ProtectedString name="Source"><![CDATA[-- Client-only visual residency manager. Coordinates are distances in studs along a route.
+-- No global player state, workspace scan, timers, remotes, physics or completion logic.
+local Window = {}
+Window.__index = Window
+
+local function finite(n)
+    return type(n) == "number" and n == n and math.abs(n) < math.huge
+end
+
+local function limit(n, fallback, low)
+    if n == nil then n = fallback end
+    assert(finite(n) and n >= low, "Invalid nonnegative window setting")
+    return n
+end
+
+local function integer(n, fallback)
+    n = limit(n, fallback, 1)
+    assert(n == math.floor(n), "Expected a positive integer")
+    return n
+end
+
+-- Pass a dense ascending list of the *front* of each authored slice, including
+-- movement envelopes. Multiple hazards at the same distance are allowed.
+function Window.compile(fronts, options)
+    local o = options or {}
+    local count = #fronts
+    assert(count > 0, "Empty flight")
+    local plan = {
+        fronts = {}, count = count,
+        back = limit(o.back, 128, 0), ahead = limit(o.ahead, 480, 1),
+        maxSpeed = limit(o.maxSpeed, 200, 1), lookSeconds = limit(o.lookSeconds, 3.2, 0),
+        warning = limit(o.warning, 240, 1), warningSeconds = limit(o.warningSeconds, 1.65, 0),
+        maxSlots = integer(o.maxSlots, 24),
+    }
+    assert(plan.warning <= plan.ahead and plan.warningSeconds <= plan.lookSeconds,
+        "Warning region must fit inside the look-ahead")
+    local span = plan.back + math.max(plan.ahead, plan.maxSpeed * plan.lookSeconds)
+    local first, peak = 1, 0
+    for i = 1, count do
+        local d = fronts[i]
+        assert(finite(d) and (i == 1 or d >= fronts[i-1]), "Unsorted or invalid slice distance")
+        plan.fronts[i] = d
+        -- Conservative inclusive bound, including same-distance duplicates.
+        while d - plan.fronts[first] > span + 0.00001 do first = first + 1 end
+        peak = math.max(peak, i - first + 1)
+    end
+    assert(peak <= plan.maxSlots, "Route needs "..peak.." simultaneous slices. Batch rows or increase the validated limit.")
+    plan.peak = peak
+    if table.freeze then table.freeze(plan.fronts) table.freeze(plan) end
+    return plan
+end
+
+-- First key >= d, or first key > d for an inclusive upper limit.
+local function bound(a, n, d, upper)
+    local l, h = 1, n + 1
+    while l < h do
+        local m = math.floor((l+h)/2)
+        if a[m] < d or (upper and a[m] == d) then l = m+1 else h = m end
+    end
+    return l
+end
+
+function Window.new(plan, renderer, options)
+    local o = options or {}
+    for _, key in ipairs({"create","bind","park","destroy"}) do
+        assert(type(renderer[key]) == "function", "Renderer missing "..key)
+    end
+    local self = setmetatable({
+        plan = plan, renderer = renderer,
+        budget = integer(o.bindsPerFrame, 2), low = o.low == true,
+        active = {}, owned = {}, free = {}, byId = {},
+        stats = {created=0, reused=0, peak=0, live=0, binds=0, parked=0,
+            lastBinds=0, lastParks=0, lastMotion=0, lastFX=0, gaps=0},
+        closed = false, auto = o.adaptive ~= false, slow = 0, good = 0,
+    }, Window)
+    return self
+end
+
+-- Hysteresis prevents rapid profile changes. It never shrinks the warning range.
+-- Pass a real frame delta, never a simulation step or a pause interval.
+function Window:observe(dt)
+    if not self.auto or not finite(dt) or dt <= 0 or dt > 0.5 then return end
+    if not self.low then
+        self.slow = math.max(0, self.slow + (dt > 1/29 and dt or -dt*0.5))
+        if self.slow >= 1.25 then self:setLow(true, true) end
+    else
+        self.good = math.max(0, self.good + (dt < 1/47 and dt or -dt*2))
+        if self.good >= 8 then self:setLow(false, true) end
+    end
+end
+
+function Window:setLow(low, adaptive)
+    self.low, self.auto = low == true, adaptive == true
+    self.good, self.slow = 0, 0
+end
+
+local function release(self, k)
+    local active, free, r = self.active, self.free, self.renderer
+    local s = active[k]
+    if s.fx and r.effects then r:effects(s.object, false) end
+    r:park(s.object)
+    self.byId[s.id] = nil
+    s.id, s.fx = nil, false
+    active[k] = active[#active]
+    active[#active] = nil
+    free[#free+1] = s
+    local st = self.stats
+    st.lastParks, st.parked = st.lastParks+1, st.parked+1
+end
+
+local function attach(self, i, now)
+    local pool, owned, r, st = self.free, self.owned, self.renderer, self.stats
+    local s = pool[#pool]
+    if s then
+        pool[#pool] = nil
+        st.reused = st.reused+1
+    else
+        assert(#owned < self.plan.peak, "Exceeded compiled visual capacity")
+        s = {object=assert(r:create(), "Renderer returned no slot")}
+        owned[#owned+1] = s
+        st.created = st.created+1
+    end
+    s.id, s.fx, s.nextMotion, s.nextFx = i, false, now, now
+    self.active[#self.active+1] = s
+    self.byId[i] = s
+    -- Bind is synchronous and must restore every mutable property including motion.
+    s.moving = r:bind(s.object, i, now) == true
+    st.lastBinds, st.binds = st.lastBinds+1, st.binds+1
+end
+
+function Window:update(distance, speed, now)
+    assert(not self.closed, "Window closed")
+    local p, r, st, active = self.plan, self.renderer, self.stats, self.active
+    assert(finite(distance) and finite(speed) and speed >= 0 and speed <= p.maxSpeed and finite(now),
+        "Distance, timestamp or forward speed outside flight contract")
+    st.lastBinds, st.lastParks, st.lastMotion, st.lastFX = 0, 0, 0, 0
+    local a, n = p.fronts, p.count
+    local guard = math.max(p.warning, speed*p.warningSeconds)
+    local left = bound(a,n,distance-p.back,false)
+    local right = bound(a,n,distance+math.max(p.ahead,speed*p.lookSeconds),true)-1
+    -- Match the existing course's three visible hazard layers.
+    right = math.min(right, left+2)
+    local pivot = bound(a,n,distance,false)
+    -- Bounded by compiled capacity, including a teleport or a checkpoint retry.
+    for k = #active, 1, -1 do
+        local i = active[k].id
+        if i < left or i > right then release(self,k) end
+    end
+    r.first=left
+    -- Rebuild a contiguous band around the camera after a seek. Never bind a
+    -- distant decoration before a closer obstacle. Nothing queues past this call.
+    local l, h = pivot-1, pivot
+    while (l >= left or h <= right) and st.lastBinds < self.budget do
+        local i
+        if l >= left and (h > right or distance-a[l] < a[h]-distance) then
+            i, l = l, l-1
+        else
+            i, h = h, h+1
+        end
+        if not self.byId[i] then attach(self,i,now) end
+    end
+    local safe = true
+    for i = left,right do
+        if a[i] > distance+guard then break end
+        if not self.byId[i] then safe = false break end
+    end
+    if not safe then st.gaps = st.gaps+1 end
+    local fxRange = self.low and 108 or 240
+    for k = 1,#active do
+        local s = active[k]
+        local d = a[s.id]-distance
+        -- Essential hazard motion is updated on every frame in the warning
+        -- band. Distant poses are sampled from absolute time, never integrated.
+        if s.moving and (d <= guard or now >= s.nextMotion) then
+            r:pose(s.object, s.id, now)
+            s.nextMotion = now + (self.low and 0.2 or 0.1)
+            st.lastMotion = st.lastMotion+1
+        end
+        local show = d >= -p.back and d <= fxRange
+        if show ~= s.fx then
+            if r.effects then r:effects(s.object, show) end
+            s.fx, s.nextFx = show, now
+        end
+        if show and r.animate and now >= s.nextFx then
+            r:animate(s.object,s.id,now,self.low)
+            s.nextFx = now + (self.low and 1/10 or 1/30)
+            st.lastFX = st.lastFX+1
+        end
+    end
+    st.live, st.peak = #active, math.max(st.peak,#active)
+    return safe, #active == right-left+1
+end
+
+-- At a hard cut, call reset before priming the destination behind the transition.
+-- Retain the pool for retries of the same course. Destroy on permanent exit.
+function Window:reset()
+    if self.closed then return end
+    for k = #self.active,1,-1 do release(self,k) end
+    self.stats.live = 0
+end
+function Window:destroy()
+    if self.closed then return end
+    self:reset()
+    for _,s in ipairs(self.owned) do self.renderer:destroy(s.object) end
+    self.owned, self.free, self.renderer, self.closed = {}, {}, nil, true
+end
+return Window
+]]></ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBX5C5FDB244DBB5F37BCF0500DD42D3C0D"><Properties><string name="Name">FrameMeter</string><ProtectedString name="Source"><![CDATA[-- Optional per-device counters. Local only. No account data, uploads or remote events.
+local Meter = {}
+Meter.__index = Meter
+function Meter.new()
+    local m = setmetatable({bins={}},Meter)
+    m:reset()
+    return m
+end
+function Meter:reset()
+    for i=1,501 do self.bins[i]=0 end
+    self.n, self.total, self.worst, self.stalls, self.gaps = 0,0,0,0,0
+end
+-- Use real display deltas (seconds). Include stalls. Exclude intentional pauses.
+function Meter:sample(dt, covered)
+    if type(dt)~="number" or not (dt>0 and dt<math.huge) then return end
+    self.n, self.total = self.n+1, self.total+dt
+    local ms = dt*1000
+    local k = math.min(501,math.ceil(ms))
+    self.bins[k] = self.bins[k]+1
+    self.worst = math.max(self.worst,ms)
+    if ms>=100 then self.stalls = self.stalls+1 end
+    if covered==false then self.gaps = self.gaps+1 end
+end
+function Meter:summary()
+    local used,p95=0,0
+    for i=1,501 do
+        used=used+self.bins[i]
+        if self.n>0 and used>=.95*self.n then p95=i break end
+    end
+    return {frames=self.n,seconds=self.total,fps=self.n/math.max(.000001,self.total),
+        p95ms=p95,peakMs=self.worst,stalls=self.stalls,gaps=self.gaps}
+end
+return Meter
+]]></ProtectedString></Properties></Item>
+
+<Item class="ModuleScript" referent="RBXF1C2697F5F625F5BBD1980F4477E47C9"><Properties><string name="Name">RiftVictory</string><ProtectedString name="Source"><![CDATA[-- RiftVictory | local presentation only. No asset IDs, network calls or rewards.
+-- All measurements are in camera space. The native and preview renderers share this timeline.
+local Victory = {}
+local CF, A = CFrame.new, CFrame.Angles
+local sin,cos,pi,exp = math.sin,math.cos,math.pi,math.exp
+local function unit(x) return math.max(0,math.min(1,x)) end
+local function ease(a,b,t)
+    local f=unit((t-a)/(b-a))
+    return f*f*(3-2*f)
+end
+local function hash(n) return (sin(n*78.233+4.38)*43758.5453)%1 end
+local light, steel, carbon, white = "D1E6FF","44567E","111632","FFF9EB"
+local blue, ice, heat = "179AFF","65F6FF","FF9C38"
+local function plane(s)
+    local ship=s:group()
+    local function p(w,h,d,x,y,z,c,bank,yaw,tilt,ball)
+        s:solid(ship,w,h,d,CF(x,y,z)*A(tilt or 0,yaw or 0,bank or 0),c,ball)
+    end
+    -- Ceramic shell, keel, tinted bubble canopy and twin afterburners
+    p(1.7,1.08,6.65,0,-.08,-.2,carbon,0,0,0,true)
+    p(1.75,1.16,6.1,0,.1,-.54,light,0,0,0,true)
+    p(1.24,1.42,3.8,0,.31,-.68,carbon,0,0,0,true)
+    p(1.1,1.35,3.4,0,.41,-.75,"0974A8",0,0,0,true)
+    p(.94,.48,2.77,0,.868,-.83,"3DDFFA",0,0,0,true)
+    p(.58,.14,1.52,0,1.04,-.82,"ABFDFF",0,0,0,true)
+    p(.9,.86,2.6,0,.11,1.52,"262D4C")
+    for j=-1,1,2 do
+        p(3.65,.18,1.48,j*2.03,-.08,.44,"323865",j*.09,-j*.52)
+        p(3.42,.105,1.12,j*2.1,.033,.25,"879FFF",j*.09,-j*.52)
+        p(3.45,.09,.11,j*2.08,.055,-.31,ice,j*.09,-j*.52)
+        p(2.36,.1,.25,j*2.36,.07,.63,"4740C0",j*.09,-j*.52)
+        p(.17,.17,1.44,j*3.48,.12,1.23,carbon)
+        p(.086,.098,1.12,j*3.575,.15,1.28,ice)
+        p(.16,.76,.62,j*3.59,.41,1.52,"857DE6",-j*.38,0,.48)
+        p(.2,.13,.67,j*3.72,.735,1.68,ice,-j*.38,0,.48)
+        p(.22,1.37,1.14,j*1.29,.87,1.77,"504BB4",-j*.41,0,.55)
+        p(.235,.22,1.15,j*1.52,1.37,2.06,light,-j*.41,0,.55)
+        p(.112,.13,.64,j*1.65,1.46,2.1,ice,-j*.41,0,.55)
+        p(1.0,1.26,4.92,j*.93,0,.19,"5153A5",0,0,0,true)
+        p(.865,1.13,4.56,j*.95,.11,.08,"D1D8FF",0,0,0,true)
+        p(.32,.055,2.1,j*.95,.66,-.16,"7572DC")
+        for i=0,3 do p(.32,.06,.085,j*.95,.7,.14-i*.22,carbon) end
+        p(1.14,1.08,1.44,j*.93,-.065,1.92,"181C3C")
+        p(1.03,.96,.53,j*.93,-.065,2.63,"546796")
+        p(.88,.82,.22,j*.93,-.065,2.96,carbon)
+        p(.77,.74,.18,j*.93,-.065,3.09,blue)
+        p(.58,.56,.14,j*.93,-.065,3.18,"ACFAFF")
+        p(.46,.46,.88,j*.93,-.065,3.44,white,0,0,0,true)
+        p(1.76,.11,.57,j*1.64,.01,2.04,"3866C3",0,-j*.17)
+        p(1.68,.084,.085,j*1.7,.03,2.35,ice,0,-j*.17)
+    end
+    for i=0,3 do p(.6,.085,.135,0,.57,1.23+i*.3,steel) end
+    p(.56,.14,.12,0,.25,2.9,"FF5960")
+    return ship
+end
+local function construct(s,low,still)
+    local g={jets={},hoops={},city={},low=low}
+    if not still then
+        g.ship=plane(s)
+        for i=1,2 do
+            local j=s:group()
+            g.jets[i]=j
+            s:solid(j,.28,.28,2.84,CF(0,0,1.24),ice,true)
+            s:solid(j,.16,.16,3.15,CF(0,0,1.38),white,true)
+            s:solid(j,.08,.08,6.9,CF(0,0,3.41),"42B7FF",true)
+        end
+        local function arc(m,n,r,w,d,z,c,ratio,phase)
+            for i=0,n-1 do
+                local angle=i*2*pi/n+(phase or 0)
+                s:solid(m,2*(r+w*.45)*math.tan(pi/n)*(ratio or 1),w,d,A(0,0,angle)*CF(0,r,z),c)
+            end
+        end
+        g.lines=s:group()
+        local n=low and 10 or 16
+        for i=0,n-1 do
+            local a=A(0,0,i*2*pi/n)
+            s:solid(g.lines,2*13.4*math.tan(pi/n),.65,236,a*CF(0,13,-100),i%2==0 and "150E30" or "1D1844")
+            s:solid(g.lines,.083,.15,236,a*CF(0,12.58,-100),i%4==0 and blue or "7F45D4")
+            if not low then s:solid(g.lines,.24,.17,236,a*CF(1.18,12.7,-100),"3B317C") end
+        end
+        for i=1,(low and 4 or 7) do
+            local h=s:group()
+            g.hoops[i]=h
+            arc(h,n,11.86,1.56,2,0,"27204E")
+            arc(h,n,11.06,.23,.26,1.08,i%2==0 and "57CCFF" or "A966FF",.86)
+            for j=0,5,(low and 2 or 1) do
+                local a=A(0,0,j*pi/3)
+                s:solid(h,1.6,.64,3.4,a*CF(0,10.75,0),"493C81")
+                s:solid(h,.63,.1,3.6,a*CF(0,10.39,0),"BEFCFF")
+            end
+        end
+        g.gate=s:group()
+        arc(g.gate,low and 16 or 24,10.45,1.6,1.5,0,"5A3D5A")
+        arc(g.gate,low and 16 or 24,10.44,.85,.23,1,heat,.87)
+        arc(g.gate,low and 16 or 24,9.33,.27,.25,1.1,"FFF6AB")
+        for i=0,11,(low and 2 or 1) do
+            local a=A(0,0,i*pi/6)
+            s:solid(g.gate,.15,2.15,.22,a*CF(0,11.56,1.15),"FFE797")
+        end
+    end
+    -- Stepped silhouettes of the harbor at dawn. The approach leaves the center open.
+    for layer=1,3 do
+        local m=s:group()
+        g.city[layer]=m
+        local count=low and 7 or 12
+        local span=({96,56,30})[layer]
+        local colors={"745078","392E5E","171B3E"}
+        for side=-1,1,2 do
+            for i=1,count do
+                local seed=layer*90+side*i
+                local x=(.12+.94*i/count)*span
+                local h=span*(.034+hash(seed)*.15+.14*(i/count)^2)
+                if layer==3 then h=h*.84 end
+                local w=span/count*(.48+.65*hash(seed+100))
+                local y=-span*.225
+                local z=-span*(.05+hash(seed+50)*.18)
+                s:solid(m,w,h+span*.43,w,CF(side*x,y+h*.5-span*.215,z),colors[layer])
+                if i%2==1 then
+                    s:solid(m,w*.54,w*.58,w*.61,CF(side*x,y+h+w*.24,z),colors[layer])
+                    s:solid(m,.089*layer,w*.97,.12,CF(side*x,y+h+w*.76,z),"FFBA83")
+                end
+                if layer>1 then
+                    s:solid(m,w*.083,h*.83,.09,CF(side*(x-w*.25),y+h*.55,z+w*.51),i%2==0 and "EF8166" or "5AC1FF")
+                    if not low then
+                        for q=1,3 do s:solid(m,w*.42,.072,.15,CF(side*(x+w*.1),y+h*.81-q*.28,z+w*.51),"FFCB81") end
+                    end
+                end
+            end
+        end
+    end
+    return g
+end
+local cut,win,duration=3.33,6.65,10
+local function frame(s,g,t,course,still)
+    local night=t<cut
+    local rollIn=ease(0,2.4,t)
+    local u=t-cut
+    local pull=ease(.48,3.98,u)
+    local endMix=ease(win-.24,win+.55,t)
+    local fade=ease(9.46,10,t)
+    local ship
+    local function draw(layer,style,x,y,w,h,color,alpha,deg,txt)
+        -- x and y are offsets from center, in units of viewport height.
+        s:flat(layer,style,x,y,w,h,color,unit(alpha),deg or 0,txt)
+    end
+    local function line(x,y,w,h,c,alpha,deg)
+        draw(2,"bar",x,y,w,h,c,alpha,deg)
+    end
+    local function disc(layer,x,y,d,c,alpha)
+        draw(layer,"circle",x,y,d,d,c,alpha)
+    end
+    s:sky(night)
+    if night then
+        local v=ease(2.07,3.34,t)
+        local d=156-t*32-t*t*4.29
+        local turn=.42*(1-rollIn)-.07*sin(2.4*t)
+        local track=A(.032*cos(2*t),turn,.23*sin(t*2.7)-.27)
+        s:pose(g.lines,track)
+        for i,m in ipairs(g.hoops) do
+            local spacing=g.low and 23 or 19
+            local z=(d+spacing*i+3)%(spacing*#g.hoops)-3
+            local cf=track*CF(0,0,-z)*A(0,0,(i%2==0 and 1 or -1)*(.33*t+.31*i))
+            s:pose(m,cf,z<d-3)
+        end
+        s:pose(g.gate,track*CF(0,0,-d)*A(0,0,t*.84))
+        local close=1-ease(0,1.26,t)
+        ship=CF(-1.78*close+1.6*sin(3.1*t)*(1-v),-.8+.66*sin(t*2.45)-.32*v,-13.6+close*4.5-6*v)
+            *A(.21+.08*cos(t*2.4),-.96*close-.22*cos(t*3),-.53*cos(t*3.1)+v*.42)
+        for i=1,(g.low and 16 or 36) do
+            local a=hash(i+55)*pi*2+t*.24
+            local f=(hash(i)+t*(.68+hash(i+21)*.48))%1
+            local r=.13+f*f*1.14
+            line(-turn+r*cos(a),r*sin(a),.012+.154*f*f,.0015+.001*f,i%3==0 and "FFE395" or "8DC6FF",f*.74,a*180/pi)
+        end
+    else
+        local t0=ease(0,3.4,u)
+        local cy=-.235+.035*t0-.055*endMix
+        local cx=.28*(1-t0)
+        local rr=.118+.033*t0
+        -- A distant solar eclipse with concentric corona and glints.
+        for i=1,(g.low and 46 or 96) do
+            local x=(hash(47*i)-.5)*2.46+.085*(1-t0)
+            local y=-.52+.56*hash(i+40)
+            local r=.0013+.0029*hash(i+36)
+            disc(0,x,y,r,white,.6+.31*sin(1.7*u+i*.2))
+        end
+        local bands=g.low and 9 or 16
+        for i=1,bands do
+            local r=i/bands
+            disc(0,cx,cy,rr*(2.03+3.45*(1-r)^2),"FF8947",(.024+.071*r*r)*16/bands)
+        end
+        for i=0,31,(g.low and 2 or 1) do
+            local a=i*pi/16
+            local l=.024+.12*hash(i+26)
+            draw(0,"bar",cx+cos(a)*(rr+l*.5),cy+sin(a)*(rr+l*.5),l,.0018,"FFCB73",.27+.18*sin(u*1.8+i),a*180/pi)
+        end
+        disc(0,cx,cy,2*rr+.017,"FFA53C",1)
+        disc(0,cx,cy,2*rr+.009,"FFF7B3",1)
+        disc(0,cx,cy-.002,2*rr,"1D1435",1)
+        local phi=.54+.48*u
+        local fx,fy=cx+rr*cos(phi),cy+rr*sin(phi)
+        for i=1,8 do
+            disc(0,fx,fy,.008+i*i*.002,"FFF0AB",.51/i)
+        end
+        draw(0,"bar",fx,fy,.57,.002,"FFE7A6",.78)
+        draw(0,"bar",fx,fy,.19,.006,white,.73)
+        disc(0,fx,fy,.018,white,1)
+        -- A river of reflected light, rippling towards camera.
+        for i=1,(g.low and 36 or 68) do
+            local depth=(hash(i*9)+u*.054)%1
+            local x=cx*.44+(hash(18*i)-.5)*(.09+depth*.39)
+            local w=.02+depth*.086*hash(i)+.016*cos(i+u*2)
+            draw(0,"bar",x,.166+.36*depth*depth,w,.0018+.003*depth,"FFE199",(.34+sin(i+u*5)*.24)*(1-depth*.56))
+        end
+        for i,m in ipairs(g.city) do
+            local span=({96,56,30})[i]
+            local shift=(1-t0)*span*(.17+.085*i)
+            s:pose(m,CF(shift,-span*(.014+.058*endMix),-span*(1.18-.24*t0-.07*endMix)))
+        end
+        local depart=ease(2.38,4.76,u)
+        local z=9.6+8*pull+94*depart
+        local swing=1-ease(.2,2.85,u)
+        local x=-2.4+4.4*ease(0,1.67,u)-2*ease(1.69,3.39,u)
+        local y=-1.24+.54*sin(2*u)-(.22*pull)+z*(.66*depart)
+        ship=CF(x,y,-z)*A(.16+.48*depart,-1.23*swing+.33*sin(2.2*u),-.49+.89*sin(2.15*u)*(.9-.65*depart))
+        if u>4.8 then ship=CF(0,300,-40) end
+        -- Flecks of gold drift past with parallax.
+        for i=1,(g.low and 21 or 46) do
+            local xx=((hash(i*8)+u*.076*(.22+hash(i)))%1-.5)*2.35
+            local yy=.6-1.22*((hash(i*7)+u*.11)%1)
+            local r=.002+.006*hash(i+25)
+            line(xx,yy,r,r*.49,"FFE6A5",.24+.55*hash(i),i*65+u*74)
+        end
+    end
+    if not still then s:pose(g.ship,ship) end
+    for i,m in ipairs(g.jets) do
+        s:pose(m,ship*CF(i==1 and -.93 or .93,-.065,3.34)*A(.025*sin(t*10),0,0),not still)
+    end
+    -- A soft wash covers the cut. The title occupies the central safe area.
+    if not still then
+        line(0,0,9,2,"FFE5AA",ease(3,3.33,t)*(1-ease(3.33,3.94,t)))
+    end
+    if t>win-.32 then
+        local k=ease(win-.31,win+.04,t)
+        local lock=ease(win,win+.73,t)
+        local age=math.max(t-win,0)
+        line(0,0,9,2,"100A28",endMix*.56)
+        if not still then
+            for i=1,(g.low and 30 or 65) do
+                local a=hash(i)*2*pi
+                local r=(.32+hash(i+34)*.74)*(1-exp(-age*2.85))
+                local tilt=cos(a)*r
+                line(tilt,sin(a)*r*.72+.07*age*age,.003+.08*exp(-age*3),.0035,"FFD079",k*unit(1.22-age*.57),a*180/pi)
+            end
+        end
+        if not still then
+            -- Gold and cyan celebrations outside the title's safe area.
+            for j=1,4 do
+                local age2=age-({.15,.59,1.12,1.55})[j]
+                if age2>0 and age2<1.53 then
+                    local f=1-exp(-age2*3.4)
+                    local side=j%2==1 and -1 or 1
+                    local xx=side*(j<=2 and .594 or .389)
+                    local yy=(j<=2 and -.195 or -.307)+.106*age2*age2
+                    local n=g.low and 13 or 29
+                    local tint=j%3==0 and "91EDFF" or "FFCF6A"
+                    for q=1,n do
+                        local a=q*2*pi/n+.7*j
+                        local length=(j<=2 and .19 or .108)*(.49+.64*hash(q*j+30))
+                        local dx,dy=length*cos(a),length*sin(a)
+                        local l=.003+.44*length*exp(-age2*2.35)
+                        line(xx+dx*f,yy+dy*f,l,.0029,tint,unit(1.38-age2),math.atan2(dy*.94+.17*age2*age2,dx)*180/pi)
+                        if not g.low then disc(2,xx+dx*f,yy+dy*f,.005,white,unit(1.17-age2)) end
+                    end
+                end
+            end
+        end
+        local w=1.09+.22*(1-k)+.028*lock
+        local ty=.008-.035*(1-k)
+        draw(2,"heavy",0,ty+.008,w,.141,"211330",k*.92,0,"YOU ESCAPED")
+        draw(2,"heavy",0,ty,w,.141,"FFF5DC",k,0,"YOU ESCAPED")
+        for j=-1,1,2 do
+            line(j*(.199+.108*lock),.138,.213*lock,.003,"FFC274",lock)
+            line(j*(.214+.201*lock),.138,.012,.012,"FFCF7F",lock,45)
+            for i=0,2 do
+                line(j*(.044+.009*i+.03*lock),-.248-.014*i,.066-.013*i,.008,"FFD782",lock,0)
+            end
+        end
+        draw(2,"small",0,.137,.34,.041,"FFE5B0",lock,0,"STAGE  25 / 25")
+        draw(2,"small",0,.225+.026*(1-lock),.44,.038,"FFF1D8",lock,0,course==2 and "S O L A R   F O R G E" or "C Y B E R   O B B Y")
+        if g.nextLevelUnlocked then
+            local reveal=still and 1 or ease(win+.48,win+.86,t)
+            local bottom=.343+.018*(1-reveal)
+            line(0,bottom,.61,.077,"100E27",.86*reveal)
+            draw(2,"small",0,bottom,.527,.046,"FFDC86",reveal,0,"NEXT LEVEL UNLOCKED")
+        end
+        line(0,-.255,.056,.056,"FFD782",lock,45)
+        line(0,-.255,.036,.036,"392246",lock,45)
+        line(0,-.255,.014,.014,white,lock,45)
+    end
+    line(0,-.484,9,.044,"060714",1)
+    line(0,.484,9,.044,"060714",1)
+    line(0,0,9,2,"080819",math.max(fade,1-ease(0,.34,t)))
+end
+
+-- Native renderer. No changes to workspace, character, world camera or lighting.
+local function stage(gui,low)
+    local rgb={}
+    local function color(c)
+        if not rgb[c] then rgb[c]=Color3.fromHex(c) end
+        return rgb[c]
+    end
+    local function fill(class,parent,z)
+        local p=Instance.new(class)
+        p.BackgroundTransparency=1
+        p.BorderSizePixel=0
+        p.Size=UDim2.fromScale(1,1)
+        p.ZIndex=z
+        p.Parent=parent
+        return p
+    end
+    local canvas=fill("Frame",gui,1)
+    canvas.BackgroundColor3=color("090A22")
+    canvas.BackgroundTransparency=0
+    local area=fill("Frame",canvas,1)
+    area.AnchorPoint=Vector2.new(.5,.5)
+    area.Position=UDim2.fromScale(.5,.5)
+    area.ClipsDescendants=true
+    local back=fill("Frame",area,1)
+    back.BackgroundColor3=color("FFFFFF")
+    back.BackgroundTransparency=0
+    local grad=Instance.new("UIGradient")
+    grad.Rotation=90
+    local keys={}
+    for i,k in ipairs(Victory.skyColors) do keys[i]=ColorSequenceKeypoint.new(k[1],color(k[2])) end
+    grad.Color=ColorSequence.new(keys)
+    grad.Parent=back
+    local vp=fill("ViewportFrame",area,3)
+    vp.Ambient=color("AFB8E8")
+    vp.LightColor=color("FFF1D8")
+    vp.LightDirection=Vector3.new(.45,-1,-.38)
+    local cam=Instance.new("Camera")
+    cam.CFrame=CF()
+    cam.FieldOfView=55
+    cam.Parent=vp
+    vp.CurrentCamera=cam
+    local world=Instance.new("WorldModel")
+    world.Parent=vp
+    local scene={groups={},pools={},ar=16/9,night=nil}
+    function scene:resize()
+        local size=canvas.AbsoluteSize
+        local ar=size.X/math.max(1,size.Y)
+        self.ar=math.max(1.48,math.min(2.42,ar))
+        area.Size=UDim2.fromScale(math.min(1,self.ar/math.max(.01,ar)),math.min(1,ar/self.ar))
+    end
+    function scene:group()
+        local m=Instance.new("Model")
+        m.WorldPivot=CF()
+        table.insert(self.groups,m)
+        return m
+    end
+    function scene:solid(m,w,h,d,at,c,ball)
+        local p=Instance.new("Part")
+        p.Anchored=true
+        p.CanTouch,p.CanQuery,p.CanCollide,p.CastShadow=false,false,false,false
+        p.Material=Enum.Material.SmoothPlastic
+        p.Color=color(c)
+        p.Size=Vector3.new(w,h,d)
+        if ball then p.Shape=Enum.PartType.Ball end
+        p.CFrame=at
+        p.Parent=m
+    end
+    function scene:sky(night)
+        if self.night==night then return end
+        self.night=night
+        back.Visible=not night
+        for _,m in ipairs(self.groups) do m.Parent=nil end
+        vp.Ambient=color(night and "BDBEF7" or "D6BCD6")
+        vp.LightColor=color(night and "A9DFFF" or "FFDAAF")
+    end
+    function scene:pose(m,at,visible)
+        if visible==false then
+            if m.Parent then m.Parent=nil end
+        else
+            m:PivotTo(at)
+            if not m.Parent then m.Parent=world end
+        end
+    end
+    function scene:flat(layer,style,x,y,w,h,tint,alpha,deg,txt)
+        if alpha<.002 or w<=0 or h<=0 then return end
+        local key=style..layer
+        local pool=self.pools[key]
+        if not pool then pool={used=0} self.pools[key]=pool end
+        pool.used=pool.used+1
+        local slot=pool[pool.used]
+        if not slot then
+            local item=fill(txt and "TextLabel" or "Frame",area,1)
+            item.AnchorPoint=Vector2.new(.5,.5)
+            if style=="circle" then
+                local round=Instance.new("UICorner")
+                round.CornerRadius=UDim.new(.5,0)
+                round.Parent=item
+            elseif txt then
+                item.TextScaled=true
+                item.Font=style=="heavy" and Enum.Font.GothamBlack or Enum.Font.GothamBold
+            end
+            slot={item=item}
+            pool[pool.used]=slot
+        end
+        self.order=self.order+1
+        local item=slot.item
+        if slot.order~=self.order then
+            item.ZIndex=(layer==0 and 2 or 1000)+self.order
+            slot.order=self.order
+        end
+        if slot.x~=x or slot.y~=y or slot.ar~=self.ar then
+            item.Position=UDim2.fromScale(.5+x/self.ar,.5+y)
+            slot.x,slot.y=x,y
+        end
+        if slot.w~=w or slot.h~=h or slot.ar~=self.ar then
+            item.Size=UDim2.fromScale(w/self.ar,h)
+            slot.w,slot.h=w,h
+        end
+        slot.ar=self.ar
+        if slot.deg~=deg then item.Rotation=deg slot.deg=deg end
+        if slot.c~=tint then
+            if txt then item.TextColor3=color(tint) else item.BackgroundColor3=color(tint) end
+            slot.c=tint
+        end
+        if slot.a~=alpha then
+            if txt then item.TextTransparency=1-alpha else item.BackgroundTransparency=1-alpha end
+            slot.a=alpha
+        end
+        if txt and slot.txt~=txt then item.Text=txt slot.txt=txt end
+        if not item.Visible then item.Visible=true end
+    end
+    function scene:render(g,t,course,still)
+        self.order=0
+        for _,pool in pairs(self.pools) do pool.used=0 end
+        frame(self,g,t,course,still)
+        if vp.ZIndex~=900 then vp.ZIndex=900 end
+        for _,pool in pairs(self.pools) do
+            for i=pool.used+1,#pool do
+                if not pool[i].item.Visible then break end
+                pool[i].item.Visible=false
+            end
+        end
+    end
+    function scene:clean()
+        for _,m in ipairs(self.groups) do m:Destroy() end
+    end
+    scene:resize()
+    canvas:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() scene:resize() end)
+    return scene
+end
+Victory.skyColors={{0,"0A0B2C"},{.19,"332058"},{.37,"A63360"},{.53,"FF815E"},{.648,"FFDA83"},{.65,"D15A58"},{.775,"542B61"},{1,"0D1135"}}
+local active
+function Victory.stop()
+    if active then active("cancelled") end
+end
+function Victory.play(parent,options)
+    options=options or {}
+    Victory.stop()
+    local input=game:GetService("UserInputService")
+    local run=game:GetService("RunService")
+    local reduced=options.reducedMotion
+    if reduced==nil then
+        reduced=false
+        pcall(function() reduced=game:GetService("GuiService").ReducedMotionEnabled end)
+    end
+    local low=options.lowDetail
+    if low==nil then low=input.TouchEnabled end
+    local ui=Instance.new("ScreenGui")
+    ui.Name="RiftVictory"
+    ui.IgnoreGuiInset=true
+    ui.DisplayOrder=options.displayOrder or 150
+    ui.ResetOnSpawn=false
+    ui.ZIndexBehavior=Enum.ZIndexBehavior.Global
+    ui.Enabled=false
+    ui.Parent=parent
+    local scene,driver,keys,removed
+    local done=false
+    local function finish(reason)
+        if done then return end
+        done=true
+        active=nil
+        if driver then driver:Disconnect() end
+        if keys then keys:Disconnect() end
+        if removed then removed:Disconnect() end
+        if scene then scene:clean() end
+        if reason~="removed" then ui:Destroy() end
+        if options.onFinished then task.defer(options.onFinished,reason) end
+    end
+    active=finish
+    removed=ui.Destroying:Connect(function() finish("removed") end)
+    local ok,err=pcall(function()
+        scene=stage(ui,low)
+        local g=construct(scene,low,reduced)
+        -- Use the unlock outcome from this run only. Existing access is not a new unlock.
+        g.nextLevelUnlocked=options.nextLevelUnlocked==true and options.course==1
+        local b=Instance.new("TextButton")
+        b.Name="Skip"
+        b.AnchorPoint=Vector2.new(1,1)
+        b.Position=UDim2.new(.94,0,.91,0)
+        b.Size=UDim2.fromOffset(88,44)
+        b.Text="SKIP"
+        b.TextSize=15
+        b.Font=Enum.Font.GothamBold
+        b.TextColor3=Color3.new(1,1,1)
+        b.BackgroundColor3=Color3.fromHex("0B1028")
+        b.BackgroundTransparency=.24
+        b.BorderSizePixel=0
+        b.ZIndex=2000
+        b.Parent=ui
+        local corner=Instance.new("UICorner")
+        corner.CornerRadius=UDim.new(0,12)
+        corner.Parent=b
+        b.Activated:Connect(function() finish("skipped") end)
+        keys=input.InputBegan:Connect(function(key,used)
+            if not used and (key.KeyCode==Enum.KeyCode.Space or key.KeyCode==Enum.KeyCode.ButtonB) then finish("skipped") end
+        end)
+        local course=options.course or 1
+        scene:render(g,reduced and 9.2 or 0,course,reduced)
+        ui.Enabled=true
+        local start=os.clock()
+        local last=-1
+        driver=run.RenderStepped:Connect(function()
+            local t=os.clock()-start
+            if t>=(reduced and 2.4 or duration) then finish("ended") return end
+            if reduced or (low and math.floor(t*30)==last) then return end
+            last=math.floor(t*30)
+            local success,message=pcall(scene.render,scene,g,t,course,false)
+            if not success then warn(message) finish("error") end
+        end)
+    end)
+    if not ok then warn(err) finish("error") end
+    return finish
+end
+return Victory
+]]></ProtectedString></Properties></Item>
+
 		<Item class="ModuleScript" referent="RBX466B28D8DA1843DBB5D22BB7A779C071">
 			<Properties>
 				<Content name="LinkedSource"><null></null></Content>
@@ -4200,6 +5327,398 @@ return flights]]></ProtectedString>
 			<SharedString name="Tags">yuZpQdnvvUBOTYh1jqZ2cA==</SharedString>
 			<UniqueId name="UniqueId">003e3ae0b8edc5f60b3d5b9600000c6d</UniqueId>
 		</Properties>
+<Item class="Folder" referent="RBXAF21AB94209256C0B28C747D1CC1F370"><Properties><string name="Name">RiftGroups</string></Properties><Item class="ModuleScript" referent="RBXDE8578C931A1557CB32D704A0888A14F"><Properties><string name="Name">PartyRules</string><ProtectedString name="Source"><![CDATA[-- Server only. No yielding between checking eligibility and reserving the race.
+local Rules = {}
+Rules.__index = Rules
+Rules.count, Rules.capacity, Rules.seconds = 5, 4, 5
+Rules.names = {"Cyber Obby", "Solar Forge"}
+
+local function reset(z)
+    z.ready, z.deadline = {}, nil
+end
+local function changed(z)
+    z.version = z.version + 1
+end
+-- A guest's readiness is tied to a specific selection and roster. Teammates
+-- tapping Ready at the same time should not invalidate each other's input.
+local function selectionChanged(z)
+    changed(z)
+    z.selection=z.version
+end
+local function copy(t)
+    local result = {}
+    for i, p in ipairs(t) do result[i] = p end
+    return result
+end
+function Rules.new(adapter)
+    local self = setmetatable({a=adapter, zones={}, membership={}}, Rules)
+    for i=1,Rules.count do
+        self.zones[i]={id=i,players={},ready={},version=1,selection=1}
+    end
+    return self
+end
+-- Explicit allowlist. Neither extra tokens nor a missing course can open 03-12.
+function Rules:canPlay(p, level)
+    if level ~= 1 and level ~= 2 then return false end
+    if not self.a.inLobby(p) then return false end
+    return level == 1 or self.a.completed(p,1)==true
+end
+function Rules:eligible(z, level)
+    if #z.players==0 or #z.players>Rules.capacity then return false end
+    for _,p in ipairs(z.players) do
+        if not self:canPlay(p,level) or self.a.pad(p)~=z.id then return false end
+    end
+    return true
+end
+function Rules:leave(p)
+    local z = self.membership[p]
+    if not z then return false end
+    self.membership[p]=nil
+    for i, who in ipairs(z.players) do
+        if who==p then table.remove(z.players,i) break end
+    end
+    if #z.players==0 then z.level=nil end
+    -- First remaining player becomes captain. No surprise starts after a dropout.
+    reset(z)
+    selectionChanged(z)
+    return true
+end
+function Rules:enter(p,id)
+    local z=self.zones[id]
+    if not z or not self.a.inLobby(p) or self.a.pad(p)~=id then return false end
+    if self.membership[p] then return false end
+    if z.deadline then return false,"Group is departing" end
+    if #z.players>=Rules.capacity then return false,"Group full • choose another pad" end
+    if z.level and not self:canPlay(p,z.level) then
+        return false,"Finish Level 1 to join Solar Forge"
+    end
+    z.players[#z.players+1]=p
+    self.membership[p]=z
+    z.available=self:eligible(z,2)
+    selectionChanged(z)
+    return true
+end
+function Rules:action(p,id,version,verb,value,now)
+    local z=self.membership[p]
+    if not z or z.id~=id then return false end
+    if not self.a.inLobby(p) or self.a.pad(p)~=id then self:leave(p) return false end
+    if verb=="leave" then return self:leave(p) end
+    local concurrent=verb=="ready" and version==z.selection
+    if not concurrent and version~=z.version then return false,"Group changed • try again" end
+    local host=z.players[1]==p
+    if verb=="cancel" and z.deadline then
+        reset(z)
+    elseif z.deadline then return false
+    elseif verb=="choose" and host then
+        if value~=1 and value~=2 then return false end
+        if not self:eligible(z,value) then return false,"Everyone must finish Level 1 first" end
+        if z.level==value then return true end
+        z.level=value
+        reset(z)
+    elseif verb=="ready" and not host and z.level then
+        if not self:canPlay(p,z.level) then return false end
+        if type(value)~="boolean" then return false end
+        z.ready[p]=value
+    elseif verb=="start" and host and z.level then
+        if not self:eligible(z,z.level) then return false,"Check everyone's progress" end
+        for i=2,#z.players do
+            if not z.ready[z.players[i]] then return false,"Waiting for teammates" end
+        end
+        z.deadline=now+Rules.seconds
+    else return false end
+    if verb=="ready" then changed(z) else selectionChanged(z) end
+    return true
+end
+function Rules:step(now)
+    for _,z in ipairs(self.zones) do
+        for i=#z.players,1,-1 do
+            local p=z.players[i]
+            if not self.a.inLobby(p) or self.a.pad(p)~=z.id then self:leave(p) end
+        end
+        if z.level and not self:eligible(z,z.level) then
+            z.level=nil
+            reset(z)
+            selectionChanged(z)
+        end
+        local available=self:eligible(z,2)
+        if z.available~=available then z.available=available changed(z) end
+        if z.deadline and now>=z.deadline then
+            local party,level=copy(z.players),z.level
+            local canStart=self:eligible(z,level)
+            -- Consume the countdown before calling the adapter. One race per pad.
+            reset(z)
+            selectionChanged(z)
+            if canStart then
+                local ok,reserved=pcall(self.a.reserve,party,level,z.id)
+                if ok and reserved==true then
+                    for _,p in ipairs(party) do self.membership[p]=nil end
+                    z.players,z.level,z.available={},nil,false
+                else
+                    if not ok then self.a.log(reserved) end
+                    for _,p in ipairs(party) do self.a.notice(p,"Launch unavailable • try again") end
+                end
+            end
+        end
+    end
+end
+function Rules:snapshot(p)
+    local z=self.membership[p]
+    if not z then return {id=0} end
+    local members={}
+    for i,v in ipairs(z.players) do
+        members[i]={name=v.DisplayName,ready=z.ready[v]==true,me=v==p}
+    end
+    return {id=z.id,version=z.version,selection=z.selection,host=z.players[1]==p,ready=z.ready[p]==true,
+        level=z.level,deadline=z.deadline,members=members,canForge=self:eligible(z,2),
+        personalForge=self:canPlay(p,2)}
+end
+return Rules
+]]></ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBXD524686F693D50F4A8EFFABE7637774B"><Properties><string name="Name">Plaza</string><ProtectedString name="Source"><![CDATA[-- Build a standalone concourse or place the five bays on a supplied level floor.
+-- origin is on the surface, looking towards the center pad. Units are studs.
+local Plaza={}
+local cf,V,rot=CFrame.new,Vector3.new,CFrame.Angles
+local palette={"4AE5F8","7B9CFF","CF99FF","FFA76C","50E6BD"}
+local ink,edge="12192F","293658"
+local function part(parent,name,at,w,h,d,c,lit,walkable)
+    local p=Instance.new("Part")
+    p.Name=name
+    p.Anchored=true
+    p.CastShadow=false
+    p.CanCollide=walkable==true
+    p.CanTouch=false
+    p.CanQuery=walkable==true
+    p.Material=lit and Enum.Material.Neon or Enum.Material.SmoothPlastic
+    p.Color=Color3.fromHex(c)
+    p.Size=V(w,h,d)
+    p.CFrame=at
+    p.Parent=parent
+    return p
+end
+local function label(parent,text,color,height,y)
+    local t=Instance.new("TextLabel")
+    t.Size=UDim2.fromScale(.94,height)
+    t.Position=UDim2.fromScale(.03,y)
+    t.Font=Enum.Font.GothamBold
+    t.TextScaled=true
+    t.TextColor3=Color3.fromHex(color)
+    t.Text=text
+    t.BackgroundTransparency=1
+    t.Parent=parent
+    return t
+end
+local function sign(parent,at,w,h,top,sub,tint)
+    local p=part(parent,"GroupBoard",at,w,h,.44,ink)
+    local gui=Instance.new("SurfaceGui")
+    gui.Face=Enum.NormalId.Back
+    gui.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
+    gui.CanvasSize=Vector2.new(w*40,h*40)
+    gui.LightInfluence=0
+    gui.MaxDistance=145
+    gui.Parent=p
+    local heading=label(gui,top,tint,.41,.075)
+    local line=label(gui,sub,"F3F8FF",.29,.585)
+    return heading,line
+end
+function Plaza.create(origin,buildDeck)
+    local root=Instance.new("Folder")
+    root.Name="RiftPartyPlaza"
+    local bays={}
+    if buildDeck then
+        part(root,"Concourse",origin*cf(0,-1,-10),154,2,112,ink,false,true)
+        for i=-5,5 do
+            part(root,"Seam",origin*cf(13*i,.012,-10),.07,.024,110,edge)
+        end
+        for i=-4,3 do
+            part(root,"Seam",origin*cf(0,.015,13*i),152,.02,.08,edge)
+        end
+        for side=-1,1,2 do
+            part(root,"Rail",origin*cf(side*76,1,-10),1,2,112,edge,false,true)
+            part(root,"Edge",origin*cf(side*76,2.1,-10),1,.2,112,"4479C7",true)
+            for i=0,13 do
+                local x=side*(11+i*5.5)
+                local h=12+((i*37+side*7)%23)
+                part(root,"Skyline",origin*cf(x,h*.5-7,-69),4.8,h,6,"242E51")
+                part(root,"Beacon",origin*cf(x,h-7,-69),4.8,.12,6,palette[1+i%5],true)
+            end
+        end
+        for _,z in ipairs({-65,45}) do
+            part(root,"Rail",origin*cf(0,1,z),152,2,1,edge,false,true)
+        end
+        sign(root,origin*cf(0,18,-57),42,6.6,"RIFT PLAZA","STEP INTO A BAY    /    1–4 PLAYERS","A3F4FF")
+        for j=-1,1,2 do
+            part(root,"Spire",origin*cf(j*21.6,10,-57),1,20,1,edge)
+            part(root,"Strip",origin*cf(j*21.6,11,-56.46),.18,19,.1,"6AE2EE",true)
+        end
+    end
+    for i=1,5 do
+        local n=i-3
+        local base=origin*cf(n*27,0,-36+n*n*4.6)*rot(0,-n*.21,0)
+        local tint=palette[i]
+        local group=Instance.new("Model")
+        group.Name="Bay0"..i
+        group.Parent=root
+        local function block(name,x,y,z,w,h,d,color,lit)
+            return part(group,name,base*cf(x,y,z),w,h,d,color,lit)
+        end
+        block("Floor",0,.055,0,22,.065,16,"223052")
+        for side=-1,1,2 do
+            block("Boundary",side*10.86,.119,0,.28,.05,16,tint,true)
+            block("Boundary",0,.119,side*7.86,21.5,.05,.28,tint,true)
+            block("Pylon",side*10.3,3.8,-8.6,.68,7.6,.8,edge)
+            block("Light",side*10.3,4,-8.16,.19,7.3,.09,tint,true)
+            for _,z in ipairs({-1,1}) do
+                block("Seat",side*4.4,.109,z*3.25,5.1,.035,3.5,"303F61")
+                block("SeatMark",side*4.4,.144,z*3.25+1.6,2.1,.025,.13,tint,true)
+                block("Corner",side*10.58,.22,z*7.58,.8,.24,.8,tint,true)
+            end
+        end
+        for j=0,2 do
+            for side=-1,1,2 do
+                part(group,"Arrow",base*cf(side*.88,.119,9.7+1.55*j)*rot(0,-side*.53,0),2.13,.05,.33,tint,true)
+            end
+        end
+        block("Crown",0,8.52,-8.6,20,.17,.5,tint,true)
+        local head,sub=sign(group,base*cf(0,6.17,-8.6),20,4.52,"BAY 0"..i.."   •   0/4","STEP INSIDE",tint)
+        bays[i]={cf=base,head=head,sub=sub}
+    end
+    root.Parent=workspace
+    local function locate(pos)
+        for i,b in ipairs(bays) do
+            local q=b.cf:PointToObjectSpace(pos)
+            if math.abs(q.X)<=11 and math.abs(q.Z)<=8 and q.Y>=0 and q.Y<=12 then return i end
+        end
+    end
+    local function update(id,count,level,remaining)
+        local b=bays[id]
+        local title="BAY 0"..id.."   •   "..count.."/4"
+        local detail=level or (count==0 and "STEP INSIDE" or "CHOOSING LEVEL")
+        if remaining then detail="LAUNCH IN "..remaining.."s"
+        elseif count==4 then detail="FULL   /   "..detail end
+        if b.head.Text~=title then b.head.Text=title end
+        if b.sub.Text~=detail then b.sub.Text=detail end
+    end
+    return locate,update,root
+end
+return Plaza
+]]></ProtectedString></Properties></Item>
+<Item class="ModuleScript" referent="RBX5B6E063CDB9759E793810A7B76ADB7ED"><Properties><string name="Name">PartyService</string><ProtectedString name="Source"><![CDATA[-- Require this on the server from the race owner, once per place.
+local Players=game:GetService("Players")
+local RS=game:GetService("ReplicatedStorage")
+local Run=game:GetService("RunService")
+local Rules=require(script.Parent.PartyRules)
+local Plaza=require(script.Parent.Plaza)
+local Service={}
+function Service.start(adapter,origin,buildDeck)
+    assert(type(adapter.inLobby)=="function" and type(adapter.completed)=="function" and type(adapter.reserve)=="function")
+    assert(not RS:FindFirstChild("RiftParty"),"PartyService already running")
+    local locate,board,world=Plaza.create(origin,buildDeck)
+    local remote=Instance.new("RemoteEvent")
+    remote.Name="RiftParty"
+    local blocked,last,seen,alert={},{},{},{}
+    local function pad(p)
+        local char=p.Character
+        local root=char and char:FindFirstChild("HumanoidRootPart")
+        local human=char and char:FindFirstChildOfClass("Humanoid")
+        if root and human and human.Health>0 and not human.Sit then
+            return locate(root.Position)
+        end
+    end
+    local function notice(p,message)
+        if p.Parent==Players then remote:FireClient(p,"notice",message) end
+    end
+    local rules=Rules.new({
+        pad=pad, completed=adapter.completed, reserve=adapter.reserve, notice=notice, log=warn,
+        inLobby=function(p) return p.Parent==Players and adapter.inLobby(p)==true end,
+    })
+    local function sync(p)
+        local z=rules.membership[p]
+        local before=seen[p]
+        local unlocked=rules:canPlay(p,2)
+        if z then
+            if not before or before.id~=z.id or before.version~=z.version or before.unlocked~=unlocked then
+                remote:FireClient(p,"state",rules:snapshot(p))
+                seen[p]={id=z.id,version=z.version,unlocked=unlocked}
+            end
+        elseif before then
+            remote:FireClient(p,"state",{id=0})
+            seen[p]=nil
+        end
+    end
+    local actions=remote.OnServerEvent:Connect(function(p,verb,id,version,value)
+        local now=workspace:GetServerTimeNow()
+        if now-(last[p] or 0)<.1 then return end
+        last[p]=now
+        if verb=="sync" then
+            seen[p]=nil
+            if not rules.membership[p] then remote:FireClient(p,"state",{id=0}) end
+            sync(p)
+            return
+        end
+        if type(verb)~="string" or type(id)~="number" or type(version)~="number" then return end
+        local ok,reason=rules:action(p,id,version,verb,value,now)
+        if ok and verb=="start" and adapter.warm then
+            local z=rules.membership[p]
+            for _,member in ipairs(z.players) do adapter.warm(member,z.level) end
+        end
+        if ok and verb=="leave" then blocked[p]=id end
+        if reason then notice(p,reason) end
+        sync(p)
+    end)
+    remote.Parent=RS
+    local leaving=Players.PlayerRemoving:Connect(function(p)
+        rules:leave(p)
+        blocked[p],last[p],seen[p],alert[p]=nil,nil,nil,nil
+    end)
+    local nextTick=0
+    local heartbeat=Run.Heartbeat:Connect(function()
+        local now=workspace:GetServerTimeNow()
+        if now<nextTick then return end
+        nextTick=now+.15
+        -- Remove stale occupants before admitting replacements. An accepted race
+        -- must set inLobby=false synchronously, before any character movement.
+        rules:step(now)
+        local list=Players:GetPlayers()
+        for _,p in ipairs(list) do
+            local inLobby=rules.a.inLobby(p)
+            local id=inLobby and pad(p) or nil
+            if id~=blocked[p] then blocked[p]=nil alert[p]=nil end
+            if not id then alert[p]=nil end
+            if id and not blocked[p] and not rules.membership[p] then
+                local ok,msg=rules:enter(p,id)
+                if ok then alert[p]=nil
+                elseif msg and alert[p]~=msg then
+                    alert[p]=msg
+                    blocked[p]=id
+                    notice(p,msg)
+                end
+            end
+        end
+        for _,p in ipairs(list) do
+            if rules.membership[p] or seen[p] then sync(p) end
+        end
+        for _,z in ipairs(rules.zones) do
+            local seconds=z.deadline and math.max(0,math.ceil(z.deadline-now))
+            board(z.id,#z.players,Rules.names[z.level],seconds)
+        end
+    end)
+    return {
+        isGrouped=function(p) return rules.membership[p]~=nil end,
+        remove=function(p) rules:leave(p) blocked[p]=pad(p) sync(p) end,
+        stop=function()
+            heartbeat:Disconnect()
+            actions:Disconnect()
+            leaving:Disconnect()
+            for p in pairs(seen) do remote:FireClient(p,"state",{id=0}) end
+            world:Destroy()
+            remote:Destroy()
+        end,
+    }
+end
+return Service
+]]></ProtectedString></Properties></Item>
+</Item>
+
 		<Item class="Folder" referent="RBX00000000000000000000000000000001">
 			<Properties>
 				<Content name="ExplorerIconContent">
@@ -5020,44 +6539,8 @@ function Lobby.build(parent)
         part("Flux",V(14,.64,1),sky*CF(s*17,-4,15.1)*A(0,0,s*.35),purple,neon)
     end
 
-    for i=1,2 do
-        local n=i==1 and -1 or 1
-        local gate=CF(n*27,0,-49)*A(0,-n*.24,0)
-        local tint=i==1 and sea or gold
-        disk("Portal",gate*CF(0,9,0),21,2.4,night,nil,true)
-        disk("Portal edge",gate*CF(0,9,1.3),19.6,.4,tint,neon,true)
-        disk("Well",gate*CF(0,9,1.58),18.6,.25,"26203E",nil,true)
-        disk("Iris",gate*CF(0,9,1.82),15,.22,"40355C",nil,true)
-        disk("Center",gate*CF(0,9,2),14,.21,night,nil,true)
-        for _,s in {-1,1} do
-            part("Gate post",V(2.6,14,4),gate*CF(s*10,7,0),slate,Enum.Material.Metal,true)
-            part("Gate line",V(.4,11,.1),gate*CF(s*10,7,2.05),tint,neon)
-            part("Crown",V(3,1,4.2),gate*CF(s*10,14,0),ice)
-        end
-        local range=i==1 and "Cyber Obby" or "Solar Forge"
-        sign("Range",gate*CF(0,10.5,2.38),13,3.8,"LEVEL 0"..i,tint):SetAttribute("GateLevel",i)
-        sign("Portal name",gate*CF(0,7.3,2.38),12,2.1,string.upper(range),ice)
-        disk("Landing",gate*CF(0,.06,7),16,.08,tint,neon)
-        disk("Landing inset",gate*CF(0,.12,7),15,.06,night)
-        local entry=part("Terminal",V(2,2,2),gate*CF(0,3.8,6),night)
-        entry.Transparency=1
-        local prompt=Instance.new("ProximityPrompt")
-        prompt.Name,prompt.ActionText,prompt.ObjectText="Browse","Choose level",range
-        prompt:SetAttribute("Level",i)
-        prompt.KeyboardKeyCode,prompt.GamepadKeyCode=Enum.KeyCode.E,Enum.KeyCode.ButtonX
-        prompt.MaxActivationDistance,prompt.HoldDuration,prompt.RequiresLineOfSight=13,0,false
-        prompt.Parent=entry
-        local goal=(gate*CF(0,0,7)).Position
-        local origin=V(0,0,-14)
-        local dir=(goal-origin).Unit
-        local length=(goal-origin).Magnitude-27
-        local mid=origin+dir*(19+length*.5)+V(0,.055,0)
-        local line=CFrame.lookAt(mid,mid+dir)
-        part("Walk",V(8,.07,length),line,"211D39")
-        for _,s in {-1,1} do
-            part("Lane",V(.26,.08,length),line*CF(s*3.86,.02,0),tint,neon)
-        end
-    end
+    sign("PlazaHeader",CF(0,17,-68),43,5.6,"RIFT PLAZA",sea)
+    sign("PlazaGuide",CF(0,12.5,-68),45,3.8,"STEP INTO A BAY   /   1–4 PLAYERS",ice)
     f.Parent=parent
     return f
 end
@@ -5769,7 +7252,7 @@ local function display(p,s)
 end
 function P.canPlay(p,index)
     local s=active[p]
-    return s~=nil and type(index)=="number" and index%1==0 and index>=1
+    return s~=nil and not s.loading and type(index)=="number" and index%1==0 and index>=1
         and index<=math.min(levelCount,s.view.tokens+1)
 end
 local flush
@@ -5990,8 +7473,6 @@ local map=create("Folder","BellwaterFork",workspace)
 local lobby=Lobby.build(workspace)
 board:SetAttribute("StageCount",#stages)
 board:SetAttribute("LevelName","Cyber Obby")
-board:SetAttribute("QueueCount",0)
-board:SetAttribute("LaunchAt",0)
 local function attr(p,k,v)
     if p:GetAttribute(k)~=v then p:SetAttribute(k,v) end
 end
@@ -6058,8 +7539,9 @@ local group="ObbyRunners"
 if not Physics:IsCollisionGroupRegistered(group) then Physics:RegisterCollisionGroup(group) end
 Physics:CollisionGroupSetCollidable(group,group,false)
 Progress.start()
-local roster,queue={},{}
-local launch,raceId=0,0
+local roster={}
+local raceId=0
+local parties
 local occupied={}
 local function selectCourse(p,d,id)
     d.level,d.depth,d.track=id,levels[id].depth,levels[id]
@@ -6226,22 +7708,6 @@ local function fail(p,cause)
         attr(p,"RetrySerial",(p:GetAttribute("RetrySerial") or 0)+1)
     end)
 end
-local function refreshQueue()
-    if #queue==0 then launch=0 elseif launch==0 then launch=clock()+6 end
-    attr(board,"LaunchAt",launch)
-    attr(board,"QueueCount",#queue)
-    local counts={0,0}
-    for _,p in ipairs(queue) do
-        local id=roster[p].level
-        counts[id]+=1
-        attr(p,"QueuePosition",counts[id])
-    end
-    for i,n in ipairs(counts) do attr(board,"Waiting"..i,n) end
-end
-local function unqueue(p)
-    local i=table.find(queue,p)
-    if i then table.remove(queue,i) refreshQueue() end
-end
 local function join(p)
     if roster[p] then return end
     local slot=1
@@ -6288,7 +7754,6 @@ local function join(p)
 end
 Players.PlayerAdded:Connect(join)
 Players.PlayerRemoving:Connect(function(p)
-    unqueue(p)
     if roster[p] then occupied[roster[p].slot]=nil depart(roster[p]) roster[p]=nil end
 end)
 for _,p in ipairs(Players:GetPlayers()) do join(p) end
@@ -6308,6 +7773,8 @@ local function startRace(now,wave)
         attr(p,"RaceSize",#wave)
         attr(p,"Deaths",0)
         attr(p,"QueuePosition",0)
+        attr(p,"EarnedToken",false)
+        attr(p,"SolarUnlockRace",0)
         attr(p,"Medal","")
         attr(p,"Time",0)
         setStage(p,d,1)
@@ -6315,48 +7782,50 @@ local function startRace(now,wave)
         status(p,d,"Running")
     end
 end
--- Share the countdown but keep rankings and overflow waves per course.
-local function launchWave(now)
-    local waves={{},{}}
-    local pending={}
-    for _,p in ipairs(queue) do
-        local d=roster[p]
-        if d and d.status=="Queued" then
-            local wave=waves[d.level]
-            local r=avatar(p)
-            if not r or not Lobby.contains(r.Position) or not Progress.canPlay(p,d.level) then
-                returnToLobby(p,d)
-            elseif #wave<8 then table.insert(wave,p)
-            else table.insert(pending,p) end
-        end
-    end
-    queue=pending
-    launch=#queue>0 and now+1.5 or 0
-    refreshQueue()
-    for _,wave in ipairs(waves) do startRace(now,wave) end
+-- One independent race per bay. The final eligibility pass and reservation do not yield.
+local function canGroup(p)
+    local d=roster[p]
+    return d~=nil and not d.race and (d.status=="Staging" or d.status=="Escaped")
+        and Progress.canPlay(p,1)
 end
-local function handle(p,key,id)
+parties=require(script.Parent.Parent.RiftGroups.PartyService).start({
+    inLobby=canGroup,
+    completed=function(p,n) return n==1 and Progress.canPlay(p,2) end,
+    warm=function(p,id)
+        local d=roster[p]
+        if d and clock()>=(d.nextWarm or 0) then
+            d.nextWarm=clock()+4
+            warmDestination(p,levels[id].checkpoints[1].Position)
+        end
+    end,
+    reserve=function(team,id,bay)
+        if #team<1 or #team>4 or (id~=1 and id~=2) then return false end
+        for _,p in team do
+            local root=avatar(p)
+            if not root or not Lobby.contains(root.Position) or not canGroup(p)
+                or not Progress.canPlay(p,id) then return false end
+        end
+        for _,p in team do
+            selectCourse(p,roster[p],id)
+            attr(p,"RaceBay",bay)
+        end
+        startRace(clock(),team)
+        return true
+    end,
+},CF.new(424,0,29),false)
+local function handle(p,key,id,tint)
     local d=roster[p]
     local now=clock()
     if not d or type(key)~="string" or now-d.last<.09 then return end
     d.last=now
     local r,h=avatar(p)
-    if key=="Play" and (d.status=="Staging" or d.status=="Escaped") then
-        if not r or not Lobby.contains(r.Position) then return end
-        if not Progress.canPlay(p,id) then return end
-        selectCourse(p,d,id)
-        if now>=(d.nextWarm or 0) then
-            d.nextWarm=now+4
-            warmDestination(p,d.track.checkpoints[1].Position)
-        end
-        table.insert(queue,p)
-        status(p,d,"Queued")
-        refreshQueue()
+    if key=="EquipRocket" and canGroup(p) and not parties.isGrouped(p) then
+        if type(id)~="number" or id%1~=0 or id<0 or id>9 then return end
+        if type(tint)~="number" or tint%1~=0 or tint<1 or tint>5 then return end
+        attr(p,"EquippedRocket",id)
+        attr(p,"RocketGlow",tint)
     elseif key=="Friends" and not d.race then
         Progress.friends(p)
-    elseif key=="Unready" and d.status=="Queued" then
-        unqueue(p)
-        status(p,d,"Staging")
     elseif key=="LeaveLevel" and d.race then
         returnToLobby(p,d)
     elseif key=="WallKick" and r and d.status=="Running" and d.stage==9 and d.level==1 then
@@ -6387,7 +7856,7 @@ if Run:IsStudio() then
         if not root or now<(d.nextSkip or 0) or d.status=="Respawning" then return end
         selectCourse(p,d,id)
         d.nextSkip=now+.16
-        unqueue(p)
+        parties.remove(p)
         depart(d)
         raceId+=1
         d.race={members={[d]=p},finished=0,practice=true}
@@ -6400,6 +7869,8 @@ if Run:IsStudio() then
         attr(p,"RaceSize",1)
         attr(p,"QueuePosition",0)
         attr(p,"Deaths",0)
+        attr(p,"EarnedToken",false)
+        attr(p,"SolarUnlockRace",0)
         attr(p,"Medal","")
         attr(p,"Time",0)
         setStage(p,d,index)
@@ -6420,6 +7891,7 @@ local function finish(p,d,now)
         earned=Progress.clear(p,d.level)
         Progress.award(p,d.deaths==0 and "Perfect" or "Escape",elapsed,d.level)
     end
+    attr(p,"SolarUnlockRace",earned and d.level==1 and p:GetAttribute("RaceId") or 0)
     attr(p,"EarnedToken",earned)
     depart(d)
     status(p,d,"Escaped")
@@ -6512,7 +7984,6 @@ local nextRank=0
 Run.Heartbeat:Connect(function(dt)
     local now=clock()
 
-    if launch>0 and now>=launch then launchWave(now) end
     -- Only replicate obstacle motion near a runner. Keep one section behind and two ahead.
     for _,level in ipairs(levels) do
         level.active=false
